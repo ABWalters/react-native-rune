@@ -1,0 +1,55 @@
+# Runs for pull requests from anyone: read-only token, no secrets, pinned actions.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache clang ninja-build libicu-dev \
+            sway grim wtype xkb-data libxkbcommon0 libwayland-client0 libvulkan1 \
+            mesa-vulkan-drivers
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .ccache
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/rune
+          key: linux-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            linux-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-
+            linux-
+      - run: scripts/build.sh
+      - run: cargo fmt --manifest-path rune/Cargo.toml --check
+      - run: >
+          CARGO_TARGET_DIR=build/rune cargo clippy --release --locked
+          --manifest-path rune/Cargo.toml -- -D warnings
+      - run: python3 test/smoke.py
+        env:
+          WLR_RENDERER: pixman

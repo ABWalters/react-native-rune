@@ -15,3 +15,9 @@ React Native on the desktop, drawn by Rune. The plan is in `docs/plans/rune-brid
 - Use Rune as released upstream, pinned to a revision. Do not patch or fork it without the
   owner's agreement; record what it cannot do.
 - Test apps in a private headless compositor, never on the developer's desktop.
+
+## Build and check
+
+- `scripts/build.sh`, then `python3 test/smoke.py`. The README lists what they need.
+- Rust: `cargo fmt` and `cargo clippy -- -D warnings` in `rune/`.
+
