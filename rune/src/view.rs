@@ -134,6 +134,7 @@ fn field(tag: i32, input: &Input, s: &State, w: f32, h: f32) -> Option<El> {
         .pt(top)
         .pr(right)
         .pb(bottom)
+        .read_only(!input.editable)
         .on_edit(move |s: &mut State| &mut s.fields.get_mut(&tag).expect("field").edit)
         .on_input_change(move |s: &mut State, tx: &mut Tx| {
             edited(s, tag);
@@ -146,10 +147,26 @@ fn field(tag: i32, input: &Input, s: &State, w: f32, h: f32) -> Option<El> {
             settle(s, tx);
         });
     field = if input.multiline {
-        field.return_inserts_newline(true)
+        field.return_inserts_newline(!input.submits)
     } else {
         field.single_line().align_y(Align::Center)
     };
+    if input.submits {
+        let blurs = input.blurs;
+        field = field.on_submit(move |s: &mut State, tx: &mut Tx| {
+            let cb = callbacks();
+            // SAFETY: the host's callback, on the drawing thread.
+            unsafe { (cb.submit)(cb.ctx, tag) };
+            if blurs {
+                tx.blur();
+            }
+            settle(s, tx);
+        });
+    }
+    // Last: masking applies to the field as built so far.
+    if input.secure {
+        field = field.secure();
+    }
     Some(field)
 }
 

@@ -6,6 +6,7 @@ import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-nat
 export default function App() {
   const [presses, setPresses] = useState(0);
   const [text, setText] = useState('');
+  const [secret, setSecret] = useState('');
   const { width } = useWindowDimensions();
   useEffect(() => console.warn('smoke: mounted'), []);
   useEffect(() => console.warn(`smoke: width=${width}`), [width]);
@@ -36,6 +37,25 @@ export default function App() {
           console.warn(`smoke: text=${next}`);
         }}
         style={[box, { top: 80, padding: 8, backgroundColor: '#e5e7eb' }]}
+      />
+      <TextInput
+        autoFocus
+        secureTextEntry
+        value={secret}
+        onChangeText={(next) => {
+          setSecret(next);
+          console.warn(`smoke: secret=${next}`);
+        }}
+        onSubmitEditing={({ nativeEvent: e }) => console.warn(`smoke: submitted=${e.text}`)}
+        onBlur={() => console.warn('smoke: secret blurred')}
+        style={[box, { top: 140, padding: 8, backgroundColor: '#e5e7eb' }]}
+      />
+      <TextInput
+        editable={false}
+        defaultValue="fixed"
+        onChangeText={(next) => console.warn(`smoke: locked=${next}`)}
+        onFocus={() => console.warn('smoke: locked focused')}
+        style={[box, { top: 200, padding: 8, backgroundColor: '#e5e7eb' }]}
       />
     </View>
   );

@@ -52,12 +52,18 @@ fn callbacks() -> Callbacks {
 /// Carries out what the host asked for during a callback.
 pub fn settle(s: &mut State, tx: &mut Tx) -> bool {
     let focus = SCENE.with_borrow_mut(|scene| {
+        let mut autofocus = Vec::new();
         for (tag, node) in &scene.nodes {
             let Some(input) = &node.input else { continue };
-            let field = s.fields.entry(*tag).or_insert_with(|| Field {
-                edit: TextEdit::new(input.value.as_str()),
-                serial: input.serial,
-                reported: input.value.clone(),
+            let field = s.fields.entry(*tag).or_insert_with(|| {
+                if input.autofocus {
+                    autofocus.push((*tag, true));
+                }
+                Field {
+                    edit: TextEdit::new(input.value.as_str()),
+                    serial: input.serial,
+                    reported: input.value.clone(),
+                }
             });
             if field.serial != input.serial {
                 field.serial = input.serial;
@@ -66,7 +72,8 @@ pub fn settle(s: &mut State, tx: &mut Tx) -> bool {
             }
         }
         s.fields.retain(|tag, _| scene.nodes.contains_key(tag));
-        std::mem::take(&mut scene.focus)
+        autofocus.append(&mut scene.focus);
+        autofocus
     });
     for (tag, on) in focus {
         if on {

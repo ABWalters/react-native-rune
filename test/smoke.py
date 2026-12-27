@@ -45,13 +45,23 @@ def wait_for(what, ready, log=None, seconds=30):
     sys.exit(f"timed out waiting for {what}\n{text}")
 
 
-def pixel(env, x, y):
+def capture(env):
     ppm = subprocess.run(["grim", "-t", "ppm", "-"], env=env, check=True, stdout=subprocess.PIPE,
                          timeout=10).stdout
     _, size, _, pixels = ppm.split(b"\n", 3)
-    width = int(size.split()[0])
+    return int(size.split()[0]), pixels
+
+
+def pixel(env, x, y):
+    width, pixels = capture(env)
     at = (y * width + x) * 3
     return pixels[at:at + 3]
+
+
+def region(env, left, top, width, height):
+    across, pixels = capture(env)
+    starts = (((top + row) * across + left) * 3 for row in range(height))
+    return [pixels[at:at + width * 3] for at in starts]
 
 
 def window(app, run):
@@ -86,6 +96,37 @@ def window(app, run):
 
         pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
         time.sleep(0.5)  # the app has yet to take up the pointer the seat now has
+        # The password field has autoFocus: no click. Masked text looks the same whatever it is.
+        def type_text(*args):
+            subprocess.run(["wtype", "-s", "500", "-d", "30", *args], env=env, check=True,
+                           timeout=20)
+
+        def field():
+            time.sleep(0.5)
+            return region(env, 20, 140, 200, 40)
+
+        empty = field()
+        type_text("abcd")
+        seen("smoke: secret=abcd")
+        first = field()
+        type_text(*["-k", "BackSpace"] * 4, "wxyz")
+        seen("smoke: secret=wxyz")
+        if first == empty:
+            sys.exit("the password field draws nothing for what is typed")
+        # Waits, as the caret blinks.
+        wait_for("the same mask for other text", lambda: field() == first, app_log, seconds=5)
+        print("ok masked")
+        type_text("-k", "Return")
+        seen("smoke: submitted=wxyz")
+        seen("smoke: secret blurred")
+        pointer.click(120, 220)
+        seen("smoke: locked focused")
+        type_text("zz")
+        time.sleep(0.5)
+        if "smoke: locked=" in app_log.read_text(errors="replace"):
+            sys.exit("a field that is not editable took typing")
+        print("ok read-only")
+
         pointer.click(120, 40)
         seen("smoke: presses=1")
         seen("smoke: at=100,20 of 120,40")

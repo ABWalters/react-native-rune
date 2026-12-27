@@ -29,14 +29,13 @@ Everything is built into `./build`, or `$RNRUNE_BUILD`.
 ## What works
 
 `View`, `Text`, `Pressable`, `ScrollView`, `FlatList`, plain `TextInput` (controlled value,
-`maxLength`, focus and blur, multi-line), and copying to the clipboard with React Native's
+`maxLength`, focus and blur, multi-line, `secureTextEntry`, `editable`, `autoFocus`,
+`onSubmitEditing`), and copying to the clipboard with React Native's
 `Clipboard.setString`. The JavaScript is React Native's iOS flavour.
 
 ## What does not work yet
 
 - macOS and Windows.
-- **Password fields show what you type:** `secureTextEntry` is ignored.
-- `editable`, `autoFocus` and `onSubmitEditing` are ignored.
 - No `selection`, `onSelectionChange` or `onKeyPress`.
 - Input methods (such as Chinese or Japanese input), dead keys and screen readers are unverified
   or missing. React accessibility props are not passed on.
