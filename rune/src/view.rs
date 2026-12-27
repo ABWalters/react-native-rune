@@ -3,7 +3,9 @@
 use std::cell::Cell;
 
 use rune::text::{Span, add_static_font, with_families};
-use rune::{Align, Color, El, Shadow, TextStyle, Tx, WheelEvent, el, rich, text_input};
+use rune::{
+    Align, Color, Drag, El, Phase, Shadow, TextStyle, Tx, WheelEvent, el, rich, text_input,
+};
 
 use crate::scene::*;
 use crate::{MONO, SANS, State, callbacks, edited, settle};
@@ -241,14 +243,17 @@ fn node(scene: &Scene, s: &State, tag: i32, parent: Parent) -> Option<El> {
     if b.flags & POINTER_NONE != 0 {
         element = element.inert();
     } else if b.flags & POINTER_BOX_NONE == 0 && node.input.is_none() {
-        let (cx, cy) = (at.x + b.w / 2.0, at.y + b.h / 2.0);
-        // `on_pressing_change` only watches: `on_press` is what makes the element take presses.
-        element = element.on_press(|_: &mut State, _: &mut Tx| {});
-        element = element.on_pressing_change(move |s: &mut State, down: bool, tx: &mut Tx| {
+        element = element.on_drag(move |s: &mut State, d: &mut Drag, tx: &mut Tx| {
             let cb = callbacks();
-            let phase = if down { 0 } else { 1 };
+            let phase = match d.phase {
+                Phase::Down => 0,
+                Phase::Up if d.cancelled() => 2,
+                Phase::Up => 1,
+                Phase::Move => 3,
+            };
+            let (x, y) = ((at.x + d.x) * UNIT, (at.y + d.y) * UNIT);
             // SAFETY: the host's callback, on the drawing thread.
-            unsafe { (cb.pointer)(cb.ctx, phase, tag, (cx * UNIT) as i32, (cy * UNIT) as i32) };
+            unsafe { (cb.pointer)(cb.ctx, phase, tag, x as i32, y as i32) };
             settle(s, tx);
         });
     }
@@ -287,6 +292,12 @@ pub fn build(scene: &Scene, s: &State) -> El {
     let root = node(scene, s, scene.root, Parent::default());
     el().w_full()
         .h_full()
+        .on_layout_tx(|s: &mut State, [_, _, w, h]: [f32; 4], tx: &mut Tx| {
+            let cb = callbacks();
+            // SAFETY: the host's callback, on the drawing thread.
+            unsafe { (cb.resize)(cb.ctx, (w * UNIT) as i32, (h * UNIT) as i32, 1.0) };
+            settle(s, tx);
+        })
         .on_wheel(|s: &mut State, e: WheelEvent, tx: &mut Tx| {
             let cb = callbacks();
             let units = |v: f32| (v * UNIT) as i32;

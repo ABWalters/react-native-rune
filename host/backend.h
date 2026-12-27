@@ -72,7 +72,7 @@ typedef struct rn_callbacks {
   void (*resize)(void *ctx, int32_t width, int32_t height, float scale);
   /* rn_backend_wake was called. */
   void (*wake)(void *ctx);
-  /* phase: 0 down, 1 up, 2 cancel. tag: the topmost node under the pointer that takes it. */
+  /* phase: 0 down, 1 up, 2 cancel, 3 move. x, y: the pointer. tag: the topmost node under the pointer that takes it. */
   void (*pointer)(void *ctx, int32_t phase, int32_t tag, int32_t x, int32_t y);
   /* dx, dy: how far the content should move, positive towards the end of the list. */
   void (*wheel)(void *ctx, int32_t x, int32_t y, int32_t dx, int32_t dy);

@@ -15,6 +15,7 @@ namespace rnhost {
 class Mounting {
  public:
   void start(facebook::react::SurfaceId root, float width, float height);
+  void resize(float width, float height);
   void clear();
   void apply(const facebook::react::MountingTransaction &transaction);
   void command(facebook::react::Tag tag, const std::string &name, const folly::dynamic &args);
@@ -43,6 +44,7 @@ class Mounting {
 
   Node *find(facebook::react::Tag tag);
   void encode(Batch &batch, Node &node);
+  void encodeRoot(Batch &batch, float width, float height);
   void encodeInput(Batch &batch, Node &node);
   void scrollTo(Batch &batch, Node &node, float x, float y, bool force);
   void send(Batch &batch);

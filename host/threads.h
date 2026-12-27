@@ -108,7 +108,9 @@ class JsThread : public facebook::react::MessageQueueThread {
       for (auto &[id, timer] : timers_) {
         if (timer.due < next) next = timer.due, due = id;
       }
+      bool ran = false;
       if (next <= Clock::now()) {
+        ran = true;
         auto fire = timers_[due].fire;
         if (timers_[due].repeats) {
           timers_[due].due = Clock::now() + timers_[due].interval;
@@ -118,14 +120,19 @@ class JsThread : public facebook::react::MessageQueueThread {
         lock.unlock();
         fire();
         lock.lock();
-      } else if (!tasks_.empty()) {
+      }
+      // One timer, then one task: a timer that is always due must not hold up the queue.
+      if (!tasks_.empty() && !quit_) {
+        ran = true;
         Task task = std::move(tasks_.front());
         tasks_.pop_front();
         lock.unlock();
         task();
         task = nullptr;
         lock.lock();
-      } else if (next == Clock::time_point::max()) {
+      }
+      if (ran || quit_) continue;
+      if (next == Clock::time_point::max()) {
         cv_.wait(lock);
       } else {
         cv_.wait_until(lock, next);

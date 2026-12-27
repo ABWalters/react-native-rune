@@ -225,14 +225,32 @@ void Runtime::start() {
   });
 
   mounting_.start(kSurface, screen_.width, screen_.height);
+  instance.surfaces->startSurface(kSurface, "main", folly::dynamic::object(), constraints(),
+                                  layoutContext());
+  react.loadScript(std::make_unique<JSBigStdString>(script.str()), "file:///main.jsbundle");
+}
+
+LayoutConstraints Runtime::constraints() const {
   LayoutConstraints constraints;
   constraints.minimumSize = constraints.maximumSize = {screen_.width, screen_.height};
   constraints.layoutDirection = LayoutDirection::LeftToRight;
+  return constraints;
+}
+
+LayoutContext Runtime::layoutContext() const {
   LayoutContext layout;
   layout.pointScaleFactor = screen_.scale;
-  instance.surfaces->startSurface(kSurface, "main", folly::dynamic::object(), constraints,
-                                  layout);
-  react.loadScript(std::make_unique<JSBigStdString>(script.str()), "file:///main.jsbundle");
+  return layout;
+}
+
+void Runtime::resize(Screen screen) {
+  screen_ = screen;
+  if (!instance_) return;
+  mounting_.resize(screen.width, screen.height);
+  instance_->surfaces->constraintSurfaceLayout(kSurface, constraints(), layoutContext());
+  instance_->react->callFunctionOnModule(
+      "RCTDeviceEventEmitter", "emit",
+      folly::dynamic::array("didUpdateDimensions", dimensions(screen)));
 }
 
 void Runtime::reload() {

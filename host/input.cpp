@@ -145,6 +145,11 @@ void Mounting::pointer(int phase, Tag tag, float x, float y) {
     emitter->onTouchStart(std::move(event));
     return;
   }
+  if (phase == 3) {
+    event.touches.insert(touch);
+    emitter->onTouchMove(std::move(event));
+    return;
+  }
   if (phase == 1) {
     emitter->onTouchEnd(std::move(event));
   } else {

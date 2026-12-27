@@ -1,12 +1,19 @@
 // The screen test/smoke.py drives, at fixed places. It reports what React sees as warnings,
 // which the host prints.
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 export default function App() {
   const [presses, setPresses] = useState(0);
   const [text, setText] = useState('');
+  const { width } = useWindowDimensions();
   useEffect(() => console.warn('smoke: mounted'), []);
+  useEffect(() => console.warn(`smoke: width=${width}`), [width]);
+  // A timer that is always due, which input and rendering must get past.
+  useEffect(() => {
+    const timer = setInterval(() => {}, 0);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     if (presses) console.warn(`smoke: presses=${presses}`);
   }, [presses]);
@@ -14,7 +21,10 @@ export default function App() {
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
       <Pressable
-        onPress={() => setPresses(presses + 1)}
+        onPress={({ nativeEvent: e }) => {
+          setPresses(presses + 1);
+          console.warn(`smoke: at=${e.locationX},${e.locationY} of ${e.pageX},${e.pageY}`);
+        }}
         style={[box, { top: 20, backgroundColor: '#ff0000' }]}
       >
         <Text>Press</Text>

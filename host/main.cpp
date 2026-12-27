@@ -33,10 +33,15 @@ void settle() { mainQueue.drain(); }
 
 void onResize(void *ctx, int32_t width, int32_t height, float scale) {
   auto &app = *static_cast<App *>(ctx);
-  if (app.runtime) return;
-  app.screen = {static_cast<float>(width) / RN_UNIT, static_cast<float>(height) / RN_UNIT, scale};
-  app.runtime = std::make_unique<Runtime>(app.bundle, app.screen, app.mounting);
-  app.runtime->start();
+  Screen screen{static_cast<float>(width) / RN_UNIT, static_cast<float>(height) / RN_UNIT, scale};
+  if (!app.runtime) {
+    app.screen = screen;
+    app.runtime = std::make_unique<Runtime>(app.bundle, app.screen, app.mounting);
+    app.runtime->start();
+  } else if (screen.width != app.screen.width || screen.height != app.screen.height) {
+    app.screen = screen;
+    app.runtime->resize(screen);
+  }
   settle();
 }
 

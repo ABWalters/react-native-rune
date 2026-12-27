@@ -53,6 +53,12 @@ jsi::Value nothing(jsi::Runtime &, const jsi::Value *, size_t) {
 
 }  // namespace
 
+folly::dynamic dimensions(const Screen &screen) {
+  folly::dynamic metrics = folly::dynamic::object("width", screen.width)("height", screen.height)(
+      "scale", screen.scale)("fontScale", 1);
+  return folly::dynamic::object("window", metrics)("screen", metrics);
+}
+
 std::shared_ptr<TurboModule> getModule(const std::string &name,
                                        const std::shared_ptr<CallInvoker> &invoker,
                                        const Screen &screen) {
@@ -63,10 +69,7 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         folly::dynamic::object("major", 0)("minor", 89)("patch", 1)("prerelease", nullptr))(
         "osVersion", "18.0")("systemName", "iOS")("interfaceIdiom", "phone"));
   } else if (name == "DeviceInfo") {
-    folly::dynamic metrics = folly::dynamic::object("width", screen.width)(
-        "height", screen.height)("scale", screen.scale)("fontScale", 1);
-    module->constants(folly::dynamic::object(
-        "Dimensions", folly::dynamic::object("window", metrics)("screen", metrics)));
+    module->constants(folly::dynamic::object("Dimensions", dimensions(screen)));
   } else if (name == "SourceCode") {
     module->constants(folly::dynamic::object("scriptURL", "file:///main.jsbundle"));
   } else if (name == "AppState") {

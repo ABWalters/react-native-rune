@@ -48,19 +48,29 @@ void Mounting::send(Batch &batch) {
 
 void Mounting::start(SurfaceId root, float width, float height) {
   root_ = root;
-  auto &node = nodes_[root];
-  node.view.tag = root;
-  node.view.layoutMetrics.frame.size = {width, height};
+  nodes_[root].view.tag = root;
   Batch batch;
   batch.op(RN_CREATE, {static_cast<uint32_t>(root), RN_KIND_VIEW});
+  encodeRoot(batch, width, height);
+  batch.op(RN_ROOT, {static_cast<uint32_t>(root)});
+  send(batch);
+}
+
+void Mounting::resize(float width, float height) {
+  Batch batch;
+  encodeRoot(batch, width, height);
+  send(batch);
+}
+
+// The root's box is the window's: it clips, on white.
+void Mounting::encodeRoot(Batch &batch, float width, float height) {
+  nodes_[root_].view.layoutMetrics.frame.size = {width, height};
   auto at = batch.begin(RN_NODE);
-  batch.words.push_back(root);
+  batch.words.push_back(root_);
   batch.words.insert(batch.words.end(), {0, 0, units(width), units(height), RN_CLIP, 0xffffffffu,
                                          1000});
   batch.words.resize(at + 3 + RN_NODE_WORDS, 0);
   batch.end(at);
-  batch.op(RN_ROOT, {static_cast<uint32_t>(root)});
-  send(batch);
 }
 
 void Mounting::clear() {
@@ -210,7 +220,7 @@ void Mounting::apply(const MountingTransaction &transaction) {
         auto *node = find(mutation.newChildShadowView.tag);
         if (!node) break;
         node->view = mutation.newChildShadowView;
-        // The root's box is the window's, set in start().
+        // The root's box is the window's: see encodeRoot().
         if (node->view.tag != root_) encode(batch, *node);
         break;
       }

@@ -55,7 +55,7 @@ def pixel(env, x, y):
 
 
 def window(app, run):
-    """A click and typed text reach React, and what React renders reaches the screen."""
+    """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
     env = {k: v for k, v in os.environ.items() if k not in private}
     env["XDG_RUNTIME_DIR"] = str(run)
@@ -88,11 +88,16 @@ def window(app, run):
         time.sleep(0.5)  # the app has yet to take up the pointer the seat now has
         pointer.click(120, 40)
         seen("smoke: presses=1")
+        seen("smoke: at=100,20 of 120,40")
         pointer.click(120, 100)
         time.sleep(0.5)
         # The seat has no keyboard until wtype makes one: give the app time to take it up.
         subprocess.run(["wtype", "-s", "500", "-d", "30", "hello"], env=env, check=True, timeout=20)
         seen("smoke: text=hello")
+        socket = next(run.glob("sway-ipc.*.sock"))
+        subprocess.run(["swaymsg", "-q", "-s", socket, "output", "HEADLESS-1", "resolution",
+                        "600x400"], env=env, check=True, timeout=10)
+        seen("smoke: width=600")
     finally:
         for process in reversed(processes):
             process.terminate()
