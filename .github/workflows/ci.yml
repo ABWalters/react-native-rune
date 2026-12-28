@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -55,6 +56,8 @@ jobs:
           WLR_RENDERER: pixman
 
   macos:
+    # Slow, so not on pull requests. `gh workflow run CI --ref <branch>` tries a branch.
+    if: github.event_name != 'pull_request'
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -90,6 +93,8 @@ jobs:
       - run: python3 test/start.py
 
   windows:
+    # Slow, so not on pull requests. `gh workflow run CI --ref <branch>` tries a branch.
+    if: github.event_name != 'pull_request'
     runs-on: windows-2022
     timeout-minutes: 90
     defaults:
