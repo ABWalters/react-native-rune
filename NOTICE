@@ -1,7 +1,7 @@
 Third-party notices
 
 Code in this repository that comes from elsewhere. What the build downloads and links (React
-Native, Hermes, Rune, folly, Boost, glog, fmt, double-conversion, fast_float, the Inter and
+Native, Hermes, Rune, folly, Boost, glog, fmt, double-conversion, fast_float, nlohmann/json, OpenSSL, the Inter and
 JetBrains Mono fonts and others) keeps its own licence and notices and is not copied here.
 
 ================================================================================

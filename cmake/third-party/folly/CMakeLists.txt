@@ -27,6 +27,7 @@ add_library(folly_runtime STATIC
   folly/SharedMutex.cpp
   folly/String.cpp
   folly/Unicode.cpp
+  folly/Uri.cpp
   folly/concurrency/CacheLocality.cpp
   folly/container/detail/F14Table.cpp
   folly/detail/FileUtilDetail.cpp

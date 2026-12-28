@@ -23,9 +23,11 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
   screens of [native-eval](https://github.com/ABWalters/native-eval/blob/main/STRESS.md), plus
   startup, memory and idle CPU, for this project, GTK and GPUI on one machine in one session.
   Open: a tap takes about 4 ms longer than on GTK and GPUI.
-- [ ] 2. **Host foundation.** Run on React Native's own C++ host layer (`ReactCxxPlatform`), as
-  GTK does, in place of our hand-written one. It brings timers, reload, Metro with fast refresh and
-  the module system. Add-on native components and modules get a public interface.
+- [ ] 2. **Host foundation.**
+  - [x] Run on React Native's own C++ host layer (`ReactCxxPlatform`) in place of a hand-written
+    one: JavaScript thread, timers, scheduler and module lookup.
+  - [ ] Metro with fast refresh, and reload from it.
+  - [ ] A public interface for add-on native components and modules.
 - [ ] 3. **Core capability.** Images, animation, the remaining core components (`Modal`, `Switch`,
   `ActivityIndicator`), text styles, hover and keyboard events, networking, dark mode, `Alert` and
   `Linking`.
@@ -44,8 +46,8 @@ phase.
 | Area | Target | Now |
 | --- | --- | --- |
 | Threads | JavaScript off the drawing thread | Met |
-| Tree changes | Cost follows what changed, not what is mounted | Not measured: the diff runs on the drawing thread, and Rune elements are rebuilt for each frame |
-| Host layer | React Native's own | Hand-written |
+| Tree changes | Cost follows what changed, not what is mounted | Not measured: Rune elements are rebuilt for each frame |
+| Host layer | React Native's own | Met |
 | Extensions | Native components and modules without editing the host | None |
 | Development | Edit and see it in the running app | Bundle and restart |
 

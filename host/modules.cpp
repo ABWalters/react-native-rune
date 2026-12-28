@@ -5,7 +5,6 @@
 #include <ReactCommon/CallInvoker.h>
 #include <folly/dynamic.h>
 #include <jsi/JSIDynamic.h>
-#include <react/nativemodule/defaults/DefaultTurboModules.h>
 
 #include <map>
 
@@ -92,17 +91,6 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         .method("setColorScheme", nothing)
         .method("addListener", nothing)
         .method("removeListeners", nothing);
-  } else if (name == "ExceptionsManager") {
-    auto fatal = [](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
-      if (count > 0 && args[0].isString()) {
-        fprintf(stderr, "JavaScript error: %s\n", args[0].asString(rt).utf8(rt).c_str());
-      }
-      return jsi::Value::undefined();
-    };
-    module->method("reportFatalException", fatal)
-        .method("reportSoftException", fatal)
-        .method("reportException", nothing)
-        .method("dismissRedbox", nothing);
   } else if (name == "KeyboardObserver") {
     module->method("addListener", nothing).method("removeListeners", nothing);
   } else if (name == "Clipboard") {
@@ -114,11 +102,7 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
       return jsi::Value::undefined();
     });
   } else {
-    auto defaults = DefaultTurboModules::getTurboModule(name, invoker);
-    if (!defaults && getenv("RNRUNE_TRACE_MODULES")) {
-      fprintf(stderr, "no module %s\n", name.c_str());
-    }
-    return defaults;
+    return nullptr;  // ReactCxxPlatform has the rest
   }
   return module;
 }
