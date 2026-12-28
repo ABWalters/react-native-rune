@@ -33,9 +33,11 @@ enum {
   RN_CLEAR = 11, /* forget every node */
   RN_A11Y = 12,  /* tag, flags (RN_A11Y_*), then offset and length of each of role (React
                   * Native's name), label, hint and value. Replaces what was said before. */
+  RN_ADDON = 13,   /* tag, then offset and length of the component's name and its props as JSON */
+  RN_COMMAND = 14, /* tag, then offset and length of the command's name and its arguments as JSON */
 };
 
-enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3 };
+enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3, RN_KIND_ADDON = 4 };
 
 enum {
   RN_A11Y_HIDDEN = 1,     /* leave the node and its children out */
@@ -109,6 +111,9 @@ typedef struct rn_callbacks {
   void (*key)(void *ctx, int32_t tag, const uint8_t *utf8, uint32_t len);
   /* A field's caret or selection moved. start <= end, byte offsets into its text. */
   void (*selection)(void *ctx, int32_t tag, uint32_t start, uint32_t end);
+  /* An add-on component calls its `on<Name>` prop. */
+  void (*event)(void *ctx, int32_t tag, const uint8_t *name, uint32_t name_len,
+                const uint8_t *json, uint32_t json_len);
 } rn_callbacks;
 
 /* Opens a window of width x height points and runs until quit. Returns 0 on success. */
@@ -122,6 +127,10 @@ void rn_backend_measure(const uint32_t *block, uint32_t nwords, const uint8_t *b
                         uint32_t blob_len, int32_t max_width, int32_t *width, int32_t *height);
 void rn_backend_clipboard(const uint8_t *utf8, uint32_t len);
 void rn_backend_quit(void);
+/* Optional, for a library with add-ons. register_addons is called first; components then gives
+ * their names, one to a line, which stay valid. */
+void rn_backend_register_addons(void);
+void rn_backend_components(const uint8_t **utf8, uint32_t *len);
 
 #ifdef __cplusplus
 }

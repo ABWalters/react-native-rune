@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 
+use rn_rune_sdk::{Context, Handle};
 use rune::text::{Span, add_static_font, with_families};
 use rune::{
     Align, Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextStyle, Tx, WheelEvent, el, rich,
@@ -303,6 +304,15 @@ fn node(
     }
     if let Some(text) = &node.text {
         element = element.children(label(text, b.w, b.h));
+    }
+    if let Some(addon) = &node.addon {
+        let context = Context {
+            props: &addon.props,
+            width: (b.w - left - right).max(0.0),
+            height: (b.h - top - bottom).max(0.0),
+            handle: Handle::new(tag),
+        };
+        element = element.child(addon.component.borrow_mut().draw(&context));
     }
     if let Some(input) = &node.input {
         element = element.children(field(tag, input, &node.access, s, b.w, b.h));

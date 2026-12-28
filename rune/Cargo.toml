@@ -5,10 +5,11 @@ edition = "2024"
 publish = false
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# The same revision as apps/rune, unmodified.
+rn-rune-sdk = { path = "sdk" }
+# Unmodified; sdk/ pins the same revision.
 rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
 
 [workspace]

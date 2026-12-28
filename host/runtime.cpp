@@ -2,6 +2,7 @@
 // the modules and where mounting goes.
 #include "runtime.h"
 
+#include "addon.h"
 #include "http.h"
 
 #include <logger/react_native_log.h>
@@ -80,6 +81,20 @@ class Runtime::Mounter : public IMountingManager {
     add<ScrollViewComponentDescriptor>();
     add<ScrollContentViewComponentDescriptor>();
     add<TextInputComponentDescriptor>();
+    for (const auto &name : addonNames) {
+      if (names_.insert(name).second) {
+        providers_->add(addonProvider(name));
+      } else {
+        fprintf(stderr, "add-on component %s: the name is taken\n", name.c_str());
+      }
+    }
+    // Asked for on every use of a name that is not registered; React draws an empty view.
+    providers_->setComponentDescriptorProviderRequest([this](ComponentName name) {
+      std::lock_guard lock(unknownMutex_);
+      if (unknown_.insert(name).second) {
+        fprintf(stderr, "no native component named %s: it is drawn as an empty view\n", name);
+      }
+    });
   }
 
   // Cleared on the drawing thread; queued work then does nothing.
@@ -122,6 +137,8 @@ class Runtime::Mounter : public IMountingManager {
   std::shared_ptr<ComponentDescriptorProviderRegistry> providers_ =
       std::make_shared<ComponentDescriptorProviderRegistry>();
   std::set<std::string> names_;
+  std::mutex unknownMutex_;
+  std::set<std::string> unknown_;
   SchedulerTaskExecutor run_;
 };
 

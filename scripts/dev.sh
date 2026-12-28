@@ -6,6 +6,7 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 source "$root/scripts/stage.sh"
 stage_app "${1:?usage: dev.sh <App.tsx> [--size WxH] [--title T]}"
+library=$(bash "$root/scripts/addons.sh" "$1")
 shift
 port=${RNRUNE_METRO_PORT:-8081}
 server=http://localhost:$port/status
@@ -26,7 +27,7 @@ until curl -sf "$server" >/dev/null; do
   sleep 0.2
 done
 
-RNRUNE_FONTS=$build/fonts "$build/native/rnhost" "$build/rune/release/${libprefix}rn_rune.$dylib" \
+RNRUNE_FONTS=$build/fonts "$build/native/rnhost" "$library" \
   index --metro "localhost:$port" "$@" &
 app_pid=$!
 wait $app_pid
