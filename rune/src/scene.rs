@@ -222,7 +222,6 @@ impl Scene {
                 }
                 TEXT => self.node(a[0]).text = Some(text_block(&a[1..], blob)),
                 ADDON => {
-                    eprintln!("dbg op {}", string(blob, a[3], a[4]));
                     let props = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();
                     let node = self.node(a[0]);
                     if let Some(addon) = &mut node.addon {

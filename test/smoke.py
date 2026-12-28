@@ -166,13 +166,14 @@ def addon(env, run, start):
     def said(line, times=1):
         wait_for(line, lambda: log.read_text(errors="replace").count(f"{line}\n") >= times, log)
 
-    shows("the add-on's box", 300, 50, (255, 0, 0))
+    # Colours are read away from the pointer, which a compositor may draw into the screenshot.
+    shows("the add-on's box", 200, 50, (255, 0, 0))
     shows("React's child in it", 5, 5, (0, 0, 0))
     pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
     time.sleep(0.5)
     pointer.click(300, 50)
     said("addon: presses=1")
-    shows("the prop React changed", 300, 50, (0, 255, 0))
+    shows("the prop React changed", 200, 50, (0, 255, 0))
     pointer.click(300, 50)
     said("addon: presses=2")
     pointer.click(300, 150)  # React sends the reset command
