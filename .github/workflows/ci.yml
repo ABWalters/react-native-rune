@@ -114,13 +114,13 @@ jobs:
       - run: cargo build --release --locked --manifest-path rune/Cargo.toml
         env:
           CARGO_TARGET_DIR: build/rune
-      # Hermes assembles some files with ml64, which only a Visual Studio prompt has on the path.
-      - name: Microsoft's assembler
+      # What a Visual Studio prompt has: Hermes needs Microsoft's assembler and linker.
+      - name: Visual Studio environment
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $ml = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\ml64.exe" | Select-Object -Last 1
-          Add-Content $env:GITHUB_PATH $ml.DirectoryName
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" |
+            Where-Object { $_ -match '^(Path|INCLUDE|LIB|LIBPATH)=' } | Add-Content $env:GITHUB_ENV
       - run: scripts/build.sh
         env:
           KEEP_GOING: 1  # every error at once, while the port is unfinished
