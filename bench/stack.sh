@@ -15,8 +15,10 @@ app=$build/bench/$name
 rm -rf "$app"
 mkdir -p "$app/node_modules/expo-font" "$app/node_modules/@expo-google-fonts/jetbrains-mono"
 cp "$eval"/apps/stress/react/{App,LongList,List,Diff,Busy}.tsx "$app/"
-python3 -I "$eval/harness/stress/gen.py" "$build/bench/data"
-cp "$build/bench/data/$scenario.json" "$app/data.json"
+# Where the harness reads the rows from, too.
+data=${NATIVE_EVAL_CACHE:-$HOME/.cache/native-eval}/stress-data
+python3 -I "$eval/harness/stress/gen.py" "$data"
+cp "$data/$scenario.json" "$app/data.json"
 cat >"$app/generated.ts" <<EOT
 import json from './data.json';
 export const scenario: string = '$scenario';
