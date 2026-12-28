@@ -27,7 +27,9 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
   - [x] Run on React Native's own C++ host layer (`ReactCxxPlatform`) in place of a hand-written
     one: JavaScript thread, timers, scheduler and module lookup.
   - [x] Metro with fast refresh, and reload from it.
-  - [ ] A public interface for add-on native components and modules.
+  - [ ] A public interface for add-on native components and modules. Components work as an
+    experiment (`rune/sdk`). Before it is stable, after images and animation: typed props generated
+    from the spec, and modules.
 - [ ] 3. **Core capability.** Images, animation, the remaining core components (`Modal`, `Switch`,
   `ActivityIndicator`), text styles, hover and keyboard events, networking, dark mode, `Alert` and
   `Linking`.
@@ -48,7 +50,7 @@ phase.
 | Threads | JavaScript off the drawing thread | Met |
 | Tree changes | Cost follows what changed, not what is mounted | Not measured: Rune elements are rebuilt for each frame |
 | Host layer | React Native's own | Met |
-| Extensions | Native components and modules without editing the host | None |
-| Development | Edit and see it in the running app | Bundle and restart |
+| Extensions | Native components and modules without editing the host | Components, experimental |
+| Development | Edit and see it in the running app | Met: fast refresh from Metro |
 
 Rune is pre-release, so an update of the pinned revision can break the backend.

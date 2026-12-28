@@ -28,6 +28,7 @@ class Mounting {
   bool activate(facebook::react::Tag tag);  // false: no onAccessibilityTap
   void key(facebook::react::Tag tag, std::string name);
   void selection(facebook::react::Tag tag, size_t start, size_t end);  // byte offsets
+  void event(facebook::react::Tag tag, const std::string &name, const std::string &json);
 
   size_t size() const { return nodes_.size(); }
   bool hasText(const std::string &needle) const;

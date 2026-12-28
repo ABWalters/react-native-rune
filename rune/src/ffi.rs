@@ -1,6 +1,7 @@
 //! The C interface of `host/backend.h`.
 
 use std::ffi::c_void;
+use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 use crate::scene::{UNIT, text_block};
@@ -21,6 +22,7 @@ pub struct Callbacks {
     pub activate: unsafe extern "C" fn(*mut c_void, i32) -> i32,
     pub key: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32),
     pub selection: unsafe extern "C" fn(*mut c_void, i32, u32, u32),
+    pub event: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32, *const u8, u32),
 }
 
 /// # Safety
@@ -109,4 +111,17 @@ pub unsafe extern "C" fn rn_backend_clipboard(utf8: *const u8, len: u32) {
 pub extern "C" fn rn_backend_quit() {
     QUIT.store(true, Ordering::Relaxed);
     rn_backend_wake();
+}
+
+/// # Safety
+/// `utf8` and `len` are writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rn_backend_components(utf8: *mut *const u8, len: *mut u32) {
+    static NAMES: OnceLock<String> = OnceLock::new();
+    let names = NAMES.get_or_init(|| rn_rune_sdk::host::names().join("\n"));
+    // SAFETY: the caller's contract.
+    unsafe {
+        *utf8 = names.as_ptr();
+        *len = names.len() as u32;
+    }
 }

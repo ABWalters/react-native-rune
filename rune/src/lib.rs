@@ -119,7 +119,8 @@ pub fn settle(s: &mut State, tx: &mut Tx) -> bool {
     }
     // React Native has no implicit transitions.
     tx.instant();
-    DIRTY.swap(false, Ordering::Relaxed)
+    let redraw = rn_rune_sdk::host::take_redraw();
+    DIRTY.swap(false, Ordering::Relaxed) || redraw
 }
 
 /// Tells the host of a field's new text.
@@ -147,6 +148,20 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
         // SAFETY: as above.
         unsafe { (cb.wake)(cb.ctx) };
     }
+    for event in rn_rune_sdk::host::take_events() {
+        let (name, json) = (event.name.as_bytes(), event.json.as_bytes());
+        // SAFETY: as above, with buffers that outlive the call.
+        unsafe {
+            (cb.event)(
+                cb.ctx,
+                event.tag,
+                name.as_ptr(),
+                name.len() as u32,
+                json.as_ptr(),
+                json.len() as u32,
+            )
+        };
+    }
     for (tag, start, end) in MOVED.take() {
         // SAFETY: as above.
         unsafe { (cb.selection)(cb.ctx, tag, start as u32, end as u32) };
@@ -160,6 +175,7 @@ fn render(s: &State, _: &mut Cx<State>) -> El {
 
 fn setup(_: &mut State, waker: Waker) {
     *WAKER.lock().unwrap() = Some(waker.clone());
+    rn_rune_sdk::host::set_waker(waker.clone());
     waker();
 }
 

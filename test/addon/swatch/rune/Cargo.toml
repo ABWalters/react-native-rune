@@ -1,0 +1,9 @@
+[package]
+name = "swatch"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The build points this at the copy it uses itself.
+rn-rune-sdk = "0.1"

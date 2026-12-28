@@ -1,12 +1,15 @@
 // The mounted tree and the ops made from it. Input handling is in input.cpp.
 #include "mounting.h"
+#include "addon.h"
 #include "text_units.h"
 
 #include <react/renderer/components/iostextinput/TextInputProps.h>
 #include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #include <react/renderer/components/text/ParagraphState.h>
 #include <react/renderer/components/textinput/TextInputState.h>
+#include <react/renderer/components/view/ViewEventEmitter.h>
 #include <react/renderer/components/view/ViewProps.h>
+#include <folly/json.h>
 
 #include <algorithm>
 
@@ -21,6 +24,7 @@ int kindOf(const ShadowView &view) {
   if (name == "Paragraph") return RN_KIND_TEXT;
   if (name == "ScrollView") return RN_KIND_SCROLL;
   if (name == "TextInput") return RN_KIND_INPUT;
+  if (addonNames.count(std::string(name))) return RN_KIND_ADDON;
   return RN_KIND_VIEW;
 }
 
@@ -134,6 +138,13 @@ void Mounting::encode(Batch &batch, Node &node) {
     batch.end(at);
   }
   if (node.kind == RN_KIND_INPUT) encodeInput(batch, node);
+  if (node.kind == RN_KIND_ADDON) {
+    auto at = batch.begin(RN_ADDON);
+    batch.words.push_back(view.tag);
+    batch.string(view.componentName);
+    batch.string(addonProps(*view.props));
+    batch.end(at);
+  }
   encodeAccessibility(batch, node);
 }
 
@@ -250,7 +261,13 @@ void Mounting::command(Tag tag, const std::string &name, const folly::dynamic &a
   auto *node = find(tag);
   if (!node) return;
   Batch batch;
-  if (node->kind == RN_KIND_SCROLL && name == "scrollTo") {
+  if (node->kind == RN_KIND_ADDON) {
+    auto at = batch.begin(RN_COMMAND);
+    batch.words.push_back(tag);
+    batch.string(name);
+    batch.string(folly::toJson(args));
+    batch.end(at);
+  } else if (node->kind == RN_KIND_SCROLL && name == "scrollTo") {
     scrollTo(batch, *node, args[0].asDouble(), args[1].asDouble(), true);
   } else if (node->kind == RN_KIND_SCROLL && name == "scrollToEnd") {
     scrollTo(batch, *node, node->scrollX, 1e12f, true);
@@ -269,6 +286,13 @@ void Mounting::command(Tag tag, const std::string &name, const folly::dynamic &a
     }
   }
   send(batch);
+}
+
+void Mounting::event(Tag tag, const std::string &name, const std::string &json) {
+  auto *node = find(tag);
+  if (!node || node->kind != RN_KIND_ADDON || !node->view.eventEmitter) return;
+  auto emitter = std::static_pointer_cast<const ViewEventEmitter>(node->view.eventEmitter);
+  emitter->dispatchEvent(name, folly::parseJson(json));
 }
 
 }  // namespace rnhost

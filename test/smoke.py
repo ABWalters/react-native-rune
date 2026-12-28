@@ -148,6 +148,41 @@ def fast_refresh(env, run, start):
     print("ok full reload")
 
 
+def addon(env, run, start):
+    """An add-on's component draws, keeps its state, and talks to React both ways."""
+    source = ROOT / "test/addon/App.tsx"
+    library = subprocess.check_output(["bash", ROOT / "scripts/addons.sh", source], text=True)
+    log = run / "addon.log"
+    start([BUILD / "native/rnhost", library.strip(), bundle("test/addon/App.tsx"), "--size",
+           "400x400"], {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+
+    def shows(what, x, y, colour):
+        end = time.monotonic() + 30
+        while pixel(env, x, y) != bytes(colour) and time.monotonic() < end:
+            time.sleep(0.1)
+        saw = list(pixel(env, x, y))
+        wait_for(f"{what} (saw {saw})", lambda: pixel(env, x, y) == bytes(colour), log, seconds=5)
+
+    def said(line, times=1):
+        wait_for(line, lambda: log.read_text(errors="replace").count(f"{line}\n") >= times, log)
+
+    # Colours are read away from the pointer, which a compositor may draw into the screenshot.
+    shows("the add-on's box", 200, 50, (255, 0, 0))
+    shows("React's child in it", 5, 5, (0, 0, 0))
+    pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
+    time.sleep(0.5)
+    pointer.click(300, 50)
+    said("addon: presses=1")
+    shows("the prop React changed", 200, 50, (0, 255, 0))
+    pointer.click(300, 50)
+    said("addon: presses=2")
+    pointer.click(300, 150)  # React sends the reset command
+    time.sleep(0.5)
+    pointer.click(300, 50)
+    said("addon: presses=1", times=2)
+    print("ok add-on")
+
+
 def window(app, idle, run):
     """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
@@ -184,6 +219,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=5)
         fast_refresh(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        addon(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)

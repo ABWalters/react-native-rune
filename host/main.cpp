@@ -3,11 +3,13 @@
 // RNRUNE_READY, then quits, with status 1 if it did not get that far.
 #include "runtime.h"
 
+#include "addon.h"
 #include "library.h"
 
 #include <glog/logging.h>
 
 #include <cstring>
+#include <sstream>
 
 namespace rnhost {
 namespace {
@@ -99,6 +101,26 @@ int32_t onActivate(void *ctx, int32_t tag) {
   return handled;
 }
 void onClosed(void *) { backend.quit(); }
+void onEvent(void *ctx, int32_t tag, const uint8_t *name, uint32_t nameLength, const uint8_t *json,
+             uint32_t jsonLength) {
+  auto &app = *static_cast<App *>(ctx);
+  app.mounting.event(tag, std::string(reinterpret_cast<const char *>(name), nameLength),
+                     std::string(reinterpret_cast<const char *>(json), jsonLength));
+  settle(app);
+}
+
+void loadAddons(void *library) {
+  if (auto add = librarySymbol(library, "rn_backend_register_addons")) {
+    reinterpret_cast<void (*)()>(add)();
+  }
+  auto components = librarySymbol(library, "rn_backend_components");
+  if (!components) return;
+  const uint8_t *utf8 = nullptr;
+  uint32_t length = 0;
+  reinterpret_cast<void (*)(const uint8_t **, uint32_t *)>(components)(&utf8, &length);
+  std::istringstream names(std::string(reinterpret_cast<const char *>(utf8), length));
+  for (std::string name; std::getline(names, name);) addonNames.insert(name);
+}
 
 template <typename T>
 void load(void *library, T &target, const char *name) {
@@ -136,6 +158,7 @@ int main(int argc, char **argv) {
   load(library, backend.clipboard, "rn_backend_clipboard");
   load(library, backend.quit, "rn_backend_quit");
   mainQueue.setWake(backend.wake);
+  loadAddons(library);
 
   // Never destroyed: at exit the process takes JavaScript with it, as on iOS and Android.
   auto *app = new App();
@@ -145,7 +168,7 @@ int main(int argc, char **argv) {
   if (const char *r = getenv("RNRUNE_READY")) app->ready = r;
   rn_callbacks callbacks{app,     onResize, onWake,  onPointer, onWheel,
                          onText,  onFocus,  onClosed, onSubmit, onActivate,
-                         onKey,   onSelection};
+                         onKey,   onSelection, onEvent};
   // A toolkit may call exit() inside run(), as Rune does when its compositor goes away. Leave
   // before C++ globals are destroyed under the JavaScript thread. A failure status is lost here.
   std::atexit([] {

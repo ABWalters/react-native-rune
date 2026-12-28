@@ -1,6 +1,9 @@
 //! The host's ops (see `host/backend.h`), decoded into the nodes to draw.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+
+use rn_rune_sdk::{Component, Value, host, serde_json};
 
 pub const UNIT: f32 = 64.0;
 pub const KIND_TEXT: u32 = 1;
@@ -18,6 +21,8 @@ const ROOT: u32 = 9;
 const FOCUS: u32 = 10;
 const CLEAR: u32 = 11;
 const A11Y: u32 = 12;
+const ADDON: u32 = 13;
+const COMMAND: u32 = 14;
 
 pub const CLIP: u32 = 1;
 pub const POINTER_NONE: u32 = 2;
@@ -111,6 +116,13 @@ pub struct Access {
     pub value: String,
 }
 
+/// An add-on component's instance, which lives as long as its node.
+pub struct Addon {
+    pub props: Value,
+    /// Drawing changes it, while the scene is only read.
+    pub component: RefCell<Box<dyn Component>>,
+}
+
 #[derive(Default)]
 pub struct Node {
     pub access: Access,
@@ -119,6 +131,7 @@ pub struct Node {
     pub boxed: Boxed,
     pub text: Option<Text>,
     pub input: Option<Input>,
+    pub addon: Option<Addon>,
     pub scroll: [f32; 2],
 }
 
@@ -208,6 +221,21 @@ impl Scene {
                     }
                 }
                 TEXT => self.node(a[0]).text = Some(text_block(&a[1..], blob)),
+                ADDON => {
+                    let props = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();
+                    let node = self.node(a[0]);
+                    if let Some(addon) = &mut node.addon {
+                        addon.props = props;
+                    } else if let Some(component) = host::create(string(blob, a[1], a[2])) {
+                        node.addon = Some(Addon { props, component: RefCell::new(component) });
+                    }
+                }
+                COMMAND => {
+                    let args = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();
+                    if let Some(addon) = &mut self.node(a[0]).addon {
+                        addon.component.get_mut().command(string(blob, a[1], a[2]), &args);
+                    }
+                }
                 A11Y => {
                     let text = |i: usize| string(blob, a[i], a[i + 1]).to_owned();
                     self.node(a[0]).access = Access {

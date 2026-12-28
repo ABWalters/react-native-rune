@@ -1,0 +1,7 @@
+{
+  "name": "swatch",
+  "version": "0.1.0",
+  "private": true,
+  "main": "SwatchNativeComponent.ts",
+  "rnrune": { "crate": "rune" }
+}

@@ -59,9 +59,31 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
 - No images, animation or multiple windows.
-- No native modules, so no Expo modules and no libraries with their own native code.
+- No native modules of your own, so no Expo modules and no existing libraries with native code.
+  Components can be added in Rust (below).
 - No networking in the app: `fetch` fails.
 - Span backgrounds are not drawn, and only one shadow layer is.
+
+## Add-on components (experimental)
+
+A package can add a native component, drawn with Rune in Rust. **This interface can change in any
+way.** [`test/addon`](test/addon) is a whole example. A package has:
+
+- a `codegenNativeComponent` spec in TypeScript, imported straight from its file;
+- a Rust crate that implements `Component` from [`rn-rune-sdk`](rune/sdk/src/lib.rs), with a
+  `pub fn register()`;
+- `"rnrune": { "crate": "<folder of the crate>" }` in its `package.json`.
+
+An app lists the package in the `dependencies` of the `package.json` beside its `App.tsx`.
+`scripts/dev.sh` then builds the drawing library with it. For a bundle:
+
+```sh
+scripts/bundle.sh App.tsx app.hbc
+RNRUNE_LIBRARY=$(scripts/addons.sh App.tsx) scripts/run.sh app.hbc
+```
+
+Limits: props reach Rust as untyped JSON, there are no custom measurement or frame callbacks, no
+modules, and each build with add-ons replaces the last one.
 
 ## How it is put together
 
