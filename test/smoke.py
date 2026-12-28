@@ -101,6 +101,8 @@ def screen_reader(env, run, seen, processes):
     for expected in ("panel 'Press'", "button 'Select'", checkbox, "'Name'"):
         if expected not in tree:
             sys.exit(f"the screen reader is not told {expected!r}")
+    if not any("'Name'" in line and " busy" in line for line in tree.splitlines()):
+        sys.exit("the screen reader is not told a field's state")
     if "Decoration" in tree:
         sys.exit("the screen reader is told about hidden content")
     reader("Agree")

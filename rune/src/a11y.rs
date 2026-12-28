@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use rune::a11y::Action;
 use rune::{El, LiveRegion, Tx};
 
-use crate::scene::{Access, KIND_SCROLL, KIND_TEXT, Node, Scene};
+use crate::scene::{self, Access, KIND_SCROLL, KIND_TEXT, Node, Scene};
 use crate::{State, callbacks, settle};
 
 const HIDDEN: u32 = 1;
@@ -79,41 +79,8 @@ fn described(mut element: El, access: &Access) -> El {
     if has(BUSY) {
         element = element.busy(true);
     }
-    element
-}
-
-pub fn field(element: El, access: &Access) -> El {
-    described(element, access)
-}
-
-/// The text shown inside a node, which names it when React gives it no label.
-fn text_within(scene: &Scene, node: &Node, into: &mut Vec<String>) {
-    for child in node.children.iter().filter_map(|tag| scene.nodes.get(tag)) {
-        if child.access.flags & HIDDEN != 0 {
-            continue;
-        }
-        if !child.access.label.is_empty() {
-            into.push(child.access.label.clone());
-            continue;
-        }
-        into.extend(child.text.iter().map(|text| text.content.clone()));
-        text_within(scene, child, into);
-    }
-}
-
-/// `centre` is where to tap a node that a screen reader activates, in the host's units.
-/// Returns the element and whether a screen reader can activate it.
-pub fn element(element: El, scene: &Scene, node: &Node) -> (El, bool) {
-    let access = &node.access;
-    let has = |flag| access.flags & flag != 0;
-    let mut element = described(element, access);
-    let mut activatable = false;
-    let role = role(&access.role);
-    if let Some(role) = role {
+    if let Some(role) = role(&access.role) {
         element = element.role(role);
-    }
-    if !access.value.is_empty() {
-        element = element.a11y_value(access.value.as_str());
     }
     if has(DISABLED) {
         element = element.aria_disabled(true);
@@ -135,6 +102,39 @@ pub fn element(element: El, scene: &Scene, node: &Node) -> (El, bool) {
     }
     if has(ASSERTIVE) {
         element = element.live_region(LiveRegion::Assertive);
+    }
+    element
+}
+
+pub fn field(element: El, access: &Access) -> El {
+    described(element, access)
+}
+
+/// The text shown inside a node, which names it when React gives it no label.
+fn text_within(scene: &Scene, node: &Node, into: &mut Vec<String>) {
+    for child in node.children.iter().filter_map(|tag| scene.nodes.get(tag)) {
+        if child.access.flags & HIDDEN != 0 || child.boxed.flags & scene::HIDDEN != 0 {
+            continue;
+        }
+        if !child.access.label.is_empty() {
+            into.push(child.access.label.clone());
+            continue;
+        }
+        into.extend(child.text.iter().map(|text| text.content.clone()));
+        text_within(scene, child, into);
+    }
+}
+
+/// `centre` is where to tap a node that a screen reader activates, in the host's units.
+/// Returns the element and whether a screen reader can activate it.
+pub fn element(element: El, scene: &Scene, node: &Node) -> (El, bool) {
+    let access = &node.access;
+    let has = |flag| access.flags & flag != 0;
+    let mut element = described(element, access);
+    let mut activatable = false;
+    let role = role(&access.role);
+    if !access.value.is_empty() {
+        element = element.a11y_value(access.value.as_str());
     }
     // React Native calls text and scroll views accessible too, which have nothing to activate.
     let plain = node.kind == KIND_TEXT || node.kind == KIND_SCROLL;

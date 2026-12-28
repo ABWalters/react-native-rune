@@ -31,9 +31,11 @@ export default function App() {
         style={[box, { top: 20, backgroundColor: '#ff0000' }]}
       >
         <Text>Press</Text>
+        <Text style={{ display: 'none' }}>Unseen</Text>
       </Pressable>
       <TextInput
         accessibilityLabel="Name"
+        aria-busy
         value={text}
         onChangeText={(next) => {
           setText(next);
