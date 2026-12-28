@@ -119,6 +119,7 @@ def fast_refresh(env, run, start):
     app.parent.mkdir()
     source = (ROOT / "test/dev/App.tsx").read_text()
     app.write_text(source)
+    (app.parent / "blue.png").write_bytes((ROOT / "test/images/blue.png").read_bytes())
     with socket.socket() as probe:
         probe.bind(("localhost", 0))
         port = str(probe.getsockname()[1])
@@ -134,6 +135,8 @@ def fast_refresh(env, run, start):
         return found[1]
 
     first = shows(1, RED)
+    blue = bytes((0, 0, 255))
+    wait_for("the image Metro serves", lambda: pixel(env, 20, 250) == blue, log)
     time.sleep(2)  # for Metro to be watching
     edited = source.replace("version=1", "version=2").replace("#ff0000", "#00ff00")
     app.write_text(edited)
@@ -148,13 +151,8 @@ def fast_refresh(env, run, start):
     print("ok full reload")
 
 
-def addon(env, run, start):
-    """An add-on's component draws, keeps its state, and talks to React both ways."""
-    source = ROOT / "test/addon/App.tsx"
-    library = subprocess.check_output(["bash", ROOT / "scripts/addons.sh", source], text=True)
-    log = run / "addon.log"
-    start([BUILD / "native/rnhost", library.strip(), bundle("test/addon/App.tsx"), "--size",
-           "400x400"], {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+def expect(env, log):
+    """Waits for a colour on the screen, and for lines in an app's log."""
 
     def shows(what, x, y, colour):
         end = time.monotonic() + 30
@@ -165,6 +163,41 @@ def addon(env, run, start):
 
     def said(line, times=1):
         wait_for(line, lambda: log.read_text(errors="replace").count(f"{line}\n") >= times, log)
+
+    return shows, said
+
+
+def images(env, run, start):
+    """<Image> loads bundled and inline files, draws them as its resize mode says, and reports."""
+    log = run / "images.log"
+    start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
+           bundle("test/images/App.tsx"), "--size", "400x400"],
+          {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+    shows, said = expect(env, log)
+    blue, white = (0, 0, 255), (255, 255, 255)
+    shows("a contained image", 50, 50, blue)
+    shows("the space it leaves", 50, 10, white)
+    shows("a covering image", 150, 5, blue)
+    shows("a stretched, tinted image", 250, 5, (255, 0, 0))
+    shows("an image at its own size", 350, 50, blue)
+    shows("the space around it", 350, 25, white)
+    shows("an inline image", 50, 150, (0, 255, 0))
+    shows("a repeated image", 105, 105, blue)
+    shows("its repeats", 195, 195, blue)
+    for line in ("images: started", "images: loaded 8x8", "images: ended", "images: failed"):
+        said(line)
+    print("ok images")
+
+
+def addon(env, run, start):
+    """An add-on's component draws, keeps its state, and talks to React both ways."""
+    source = ROOT / "test/addon/App.tsx"
+    library = subprocess.check_output(["bash", ROOT / "scripts/addons.sh", source], text=True)
+    log = run / "addon.log"
+    start([BUILD / "native/rnhost", library.strip(), bundle("test/addon/App.tsx"), "--size",
+           "400x400"], {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+
+    shows, said = expect(env, log)
 
     # Colours are read away from the pointer, which a compositor may draw into the screenshot.
     shows("the add-on's box", 200, 50, (255, 0, 0))
@@ -219,6 +252,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=5)
         fast_refresh(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        images(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         addon(env, run, start)

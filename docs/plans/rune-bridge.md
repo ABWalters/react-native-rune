@@ -30,9 +30,11 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
   - [ ] A public interface for add-on native components and modules. Components work as an
     experiment (`rune/sdk`). Before it is stable, after images and animation: typed props generated
     from the spec, and modules.
-- [ ] 3. **Core capability.** Images, animation, the remaining core components (`Modal`, `Switch`,
-  `ActivityIndicator`), text styles, hover and keyboard events, networking, dark mode, `Alert` and
-  `Linking`.
+- [ ] 3. **Core capability.**
+  - [x] Images: bundled files and `data:` URLs, resize modes, tint and load events.
+  - [ ] Animation, the remaining core components (`Modal`, `Switch`, `ActivityIndicator`), text
+    styles, hover and keyboard events, networking (images from the network too), dark mode, `Alert`
+    and `Linking`.
 - [ ] 4. **Libraries.** Reanimated, Gesture Handler, navigation, SVG and storage.
 - [ ] 5. **Desktop.** Several windows, menus, file dialogs, notifications, drag and drop.
 - [ ] 6. **Ship.** A setup command and Linux packages.

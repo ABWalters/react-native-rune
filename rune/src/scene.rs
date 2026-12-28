@@ -23,6 +23,7 @@ const CLEAR: u32 = 11;
 const A11Y: u32 = 12;
 const ADDON: u32 = 13;
 const COMMAND: u32 = 14;
+const IMAGE: u32 = 15;
 
 pub const CLIP: u32 = 1;
 pub const POINTER_NONE: u32 = 2;
@@ -123,6 +124,14 @@ pub struct Addon {
     pub component: RefCell<Box<dyn Component>>,
 }
 
+/// What an image node shows, see `RN_IMAGE`.
+pub struct Picture {
+    pub uri: String,
+    /// React Native's resize mode: cover, contain, stretch, center, repeat.
+    pub mode: u32,
+    pub tint: u32,
+}
+
 #[derive(Default)]
 pub struct Node {
     pub access: Access,
@@ -132,6 +141,7 @@ pub struct Node {
     pub text: Option<Text>,
     pub input: Option<Input>,
     pub addon: Option<Addon>,
+    pub image: Option<Picture>,
     pub scroll: [f32; 2],
 }
 
@@ -141,6 +151,8 @@ pub struct Scene {
     pub root: i32,
     /// Focus changes to carry out: node and whether it takes or gives up the focus.
     pub focus: Vec<(i32, bool)>,
+    /// Which images there are, or what they show, may have changed.
+    pub pictures_changed: bool,
 }
 
 fn points(word: u32) -> f32 {
@@ -195,7 +207,8 @@ impl Scene {
             match op {
                 CREATE => *self.node(a[0]) = Node { kind: a[1], ..Node::default() },
                 DELETE => {
-                    self.nodes.remove(&(a[0] as i32));
+                    let gone = self.nodes.remove(&(a[0] as i32));
+                    self.pictures_changed |= gone.is_some_and(|node| node.image.is_some());
                 }
                 INSERT => {
                     let (tag, index) = (a[1] as i32, a[2] as usize);
@@ -221,6 +234,11 @@ impl Scene {
                     }
                 }
                 TEXT => self.node(a[0]).text = Some(text_block(&a[1..], blob)),
+                IMAGE => {
+                    let uri = string(blob, a[1], a[2]).to_owned();
+                    self.node(a[0]).image = Some(Picture { uri, mode: a[3], tint: a[4] });
+                    self.pictures_changed = true;
+                }
                 ADDON => {
                     let props = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();
                     let node = self.node(a[0]);
@@ -270,7 +288,7 @@ impl Scene {
                 SCROLL => self.node(a[0]).scroll = [points(a[1]), points(a[2])],
                 ROOT => self.root = a[0] as i32,
                 FOCUS => self.focus.push((a[0] as i32, a[1] != 0)),
-                CLEAR => *self = Scene::default(),
+                CLEAR => *self = Scene { pictures_changed: true, ..Scene::default() },
                 _ => {}
             }
         }

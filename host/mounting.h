@@ -55,6 +55,8 @@ class Mounting {
   void encode(Batch &batch, Node &node);
   void encodeRoot(Batch &batch, float width, float height);
   void encodeInput(Batch &batch, Node &node);
+  void encodeImage(Batch &batch, Node &node);
+  void imageEvent(const Node &node, const std::string &name, const folly::dynamic &data);
   void encodeAccessibility(Batch &batch, Node &node);
   static void select(Node &node, int start, int end) {
     node.selectStart = start, node.selectEnd = end, node.selectSerial++;

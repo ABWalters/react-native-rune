@@ -3,6 +3,7 @@
 use std::cell::Cell;
 
 use rn_rune_sdk::{Context, Handle};
+use rune::image::{Image, SurfaceFit};
 use rune::text::{Span, add_static_font, with_families};
 use rune::{
     Align, Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextStyle, Tx, WheelEvent, el, rich,
@@ -23,6 +24,26 @@ fn colour(argb: u32) -> Color {
 
 fn visible(argb: u32) -> bool {
     argb >> 24 != 0
+}
+
+/// React Native's resize modes. Centre and repeat go by the image's own size.
+fn draw_image(element: El, picture: &Picture, image: &Image, w: f32, h: f32) -> El {
+    let tinted = |el: El| match picture.tint {
+        0 => el,
+        tint => el.pixels_tint(colour(tint)),
+    };
+    let own = image.size().map(|[w, h]| [w as f32, h as f32]);
+    match (picture.mode, own) {
+        (1, _) => tinted(element.pixels_fit(image.pixels(), SurfaceFit::Fit)),
+        (2, _) => tinted(element.pixels_fit(image.pixels(), SurfaceFit::Stretch)),
+        (3, Some([iw, ih])) if iw <= w && ih <= h => {
+            let centred = el().absolute(((w - iw) / 2.0).round(), ((h - ih) / 2.0).round());
+            element.child(tinted(centred.size(iw, ih).pixels(image.pixels())))
+        }
+        (3, _) => tinted(element.pixels_fit(image.pixels(), SurfaceFit::Fit)),
+        (4, Some(own)) => tinted(element.pixels_tile(image.pixels(), own)),
+        _ => tinted(element.pixels_fit(image.pixels(), SurfaceFit::Fill)),
+    }
 }
 
 fn style(run: &Run) -> TextStyle {
@@ -304,6 +325,9 @@ fn node(
     }
     if let Some(text) = &node.text {
         element = element.children(label(text, b.w, b.h));
+    }
+    if let (Some(picture), Some(shown)) = (&node.image, s.images.shown.get(&tag)) {
+        element = draw_image(element, picture, &shown.image, b.w, b.h);
     }
     if let Some(addon) = &node.addon {
         let context = Context {
