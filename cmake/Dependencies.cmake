@@ -259,8 +259,12 @@ if(WIN32)
   set(hermes_c_compiler clang-cl)
   set(hermes_cxx_compiler clang-cl)
   # Without -w, Hermes turns a warning that clang-cl gives in its own headers into an error. React
-  # Native's JSI turns exceptions on for cl alone.
+  # Native's JSI turns exceptions on for cl alone. And LLVM's linker, unlike Microsoft's, does not
+  # find the library Hermes names in /WHOLEARCHIVE: Microsoft's is next to its assembler.
+  find_program(ml64 ml64 REQUIRED)
+  cmake_path(GET ml64 PARENT_PATH msvc_tools)
   set(hermes_windows_args
+    "-DCMAKE_LINKER=${msvc_tools}/link.exe"
     "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG -w"
     "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /EHsc -w")
 endif()
