@@ -14,7 +14,7 @@ if [ ! -f "$build/native/CMakeCache.txt" ] && command -v ninja >/dev/null; then
 fi
 cmake -S "$root" -B "$build/native" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-cmake --build "$build/native" -j "${JOBS:-$(getconf _NPROCESSORS_ONLN)}"
+cmake --build "$build/native" -j "${JOBS:-$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)}"
 
 CARGO_TARGET_DIR=$build/rune cargo build --release --locked --manifest-path "$root/rune/Cargo.toml"
 

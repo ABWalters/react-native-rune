@@ -5,5 +5,6 @@ build=$(cd "${RNRUNE_BUILD:-$root/build}" && pwd)
 # What a shared library's file name ends in.
 case $(uname -s) in
   Darwin) dylib=dylib ;;
+  MINGW* | MSYS*) dylib=dll ;;
   *) dylib=so ;;
 esac

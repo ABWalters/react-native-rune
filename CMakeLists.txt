@@ -29,3 +29,4 @@ target_link_libraries(rnhost PRIVATE ${RN_LIBRARIES} Threads::Threads ${CMAKE_DL
 target_compile_options(rnhost PRIVATE -Wall -Wno-unused-parameter -fexceptions -frtti)
 
 add_library(rn_null SHARED null/null.cpp)
+set_target_properties(rn_null PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
