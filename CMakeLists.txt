@@ -13,6 +13,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 add_compile_options("SHELL:$<$<COMPILE_LANGUAGE:CXX>:-include cstdint>")
 
+if(WIN32)  # windows.h without its min and max macros, and the C library without its warnings.
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+endif()
+
 set(REACT_NATIVE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/react-native")
 set(REACT_COMMON_DIR "${REACT_NATIVE_DIR}/ReactCommon")
 set(REACT_ANDROID_DIR "${REACT_NATIVE_DIR}/ReactAndroid")

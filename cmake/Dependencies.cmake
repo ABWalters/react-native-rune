@@ -142,8 +142,10 @@ rngtk_copy_if_different("${host_third_party}/folly/CMakeLists.txt"
 set(glog_dir "${RNGTK_THIRD_PARTY_DIR}/glog")
 rngtk_fetch_archive(glog
   "${glog_dir}/glog-0.3.5")
-rngtk_copy_if_different("${react_android_third_party}/glog/CMakeLists.txt"
-  "${glog_dir}/CMakeLists.txt")
+if(NOT WIN32)
+  rngtk_copy_if_different("${react_android_third_party}/glog/CMakeLists.txt"
+    "${glog_dir}/CMakeLists.txt")
+endif()
 rngtk_copy_if_different("${react_android_third_party}/glog/config.h"
   "${glog_dir}/config.h")
 # Fill in glog's public headers the way PrepareGlogTask does: each generated
@@ -175,10 +177,20 @@ foreach(header logging raw_logging stl_logging vlog_is_on)
     string(REPLACE "@${key}@" "${value}" content "${content}")
   endforeach()
   rngtk_write_if_different("${glog_dir}/${header}.h" "${content}")
-  rngtk_write_if_different("${glog_dir}/exported/glog/${header}.h" "${content}")
+  if(NOT WIN32)
+    rngtk_write_if_different("${glog_dir}/exported/glog/${header}.h" "${content}")
+  endif()
 endforeach()
 rngtk_copy_if_different("${glog_dir}/glog-0.3.5/src/glog/log_severity.h"
   "${glog_dir}/exported/glog/log_severity.h")
+
+if(WIN32)
+  rngtk_copy_if_different("${host_third_party}/glog/CMakeLists.txt" "${glog_dir}/CMakeLists.txt")
+  foreach(header logging log_severity raw_logging stl_logging vlog_is_on)
+    rngtk_copy_if_different("${glog_dir}/glog-0.3.5/src/windows/glog/${header}.h"
+      "${glog_dir}/exported/glog/${header}.h")
+  endforeach()
+endif()
 
 # The third-party CMake files above use these variables.
 set(REACT_THIRD_PARTY_NDK_DIR "${RNGTK_THIRD_PARTY_DIR}")
@@ -193,6 +205,9 @@ endforeach()
 # so their warnings do not fail React Native's code.
 set_target_properties(boost double-conversion fast_float fmt folly_runtime glog
   PROPERTIES SYSTEM TRUE)
+if(WIN32)
+  target_compile_options(fmt PRIVATE -Wno-unused-result)
+endif()
 
 # --- Hermes -------------------------------------------------------------------
 

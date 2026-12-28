@@ -115,4 +115,6 @@ jobs:
         env:
           CARGO_TARGET_DIR: build/rune
       - run: scripts/build.sh
+        env:
+          KEEP_GOING: 1  # every error at once, while the port is unfinished
       - run: python test/start.py
