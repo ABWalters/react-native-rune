@@ -5,7 +5,7 @@ mod ffi;
 mod scene;
 mod view;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -23,6 +23,8 @@ thread_local! {
     /// Written by `apply`, read by the view. All on the drawing thread.
     static SCENE: RefCell<Scene> = RefCell::new(Scene::default());
     static CLIPBOARD: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// Selections the view found moved, for the host: tag, start, end.
+    static MOVED: RefCell<Vec<(i32, usize, usize)>> = const { RefCell::new(Vec::new()) };
     static CALLBACKS: RefCell<Option<Callbacks>> = const { RefCell::new(None) };
 }
 
@@ -37,6 +39,22 @@ pub struct Field {
     serial: u32,
     /// What the host was last told the field holds.
     reported: String,
+    select_serial: u32,
+    /// The selection the host knows of, as anchor and caret.
+    selection: Cell<(usize, usize)>,
+}
+
+impl Field {
+    fn new(input: &scene::Input) -> Self {
+        let edit = TextEdit::new(input.value.as_str());
+        Self {
+            serial: input.serial,
+            reported: input.value.clone(),
+            select_serial: 0,
+            selection: Cell::new((edit.anchor, edit.focus)),
+            edit,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -49,24 +67,41 @@ fn callbacks() -> Callbacks {
     CALLBACKS.with_borrow(|c| c.expect("callbacks are set before the app runs"))
 }
 
+/// Notes a field's selection, as the view is the one thing that sees every move of it.
+pub fn watch_selection(tag: i32, field: &Field) {
+    let now = (field.edit.anchor, field.edit.focus);
+    if field.selection.replace(now) == now {
+        return;
+    }
+    MOVED.with_borrow_mut(|moved| moved.push((tag, now.0.min(now.1), now.0.max(now.1))));
+    if let Some(wake) = WAKER.lock().unwrap().as_ref() {
+        wake();
+    }
+}
+
 /// Carries out what the host asked for during a callback.
 pub fn settle(s: &mut State, tx: &mut Tx) -> bool {
     let focus = SCENE.with_borrow_mut(|scene| {
+        let mut autofocus = Vec::new();
         for (tag, node) in &scene.nodes {
             let Some(input) = &node.input else { continue };
-            let field = s.fields.entry(*tag).or_insert_with(|| Field {
-                edit: TextEdit::new(input.value.as_str()),
-                serial: input.serial,
-                reported: input.value.clone(),
+            let field = s.fields.entry(*tag).or_insert_with(|| {
+                if input.autofocus {
+                    autofocus.push((*tag, true));
+                }
+                Field::new(input)
             });
             if field.serial != input.serial {
-                field.serial = input.serial;
-                field.edit = TextEdit::new(input.value.as_str());
-                field.reported.clone_from(&input.value);
+                *field = Field::new(input);
+            }
+            if field.select_serial != input.select_serial {
+                field.select_serial = input.select_serial;
+                field.edit.set_selection(input.select[0], input.select[1]);
             }
         }
         s.fields.retain(|tag, _| scene.nodes.contains_key(tag));
-        std::mem::take(&mut scene.focus)
+        autofocus.append(&mut scene.focus);
+        autofocus
     });
     for (tag, on) in focus {
         if on {
@@ -110,6 +145,10 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
     if WOKEN.swap(false, Ordering::AcqRel) {
         // SAFETY: as above.
         unsafe { (cb.wake)(cb.ctx) };
+    }
+    for (tag, start, end) in MOVED.take() {
+        // SAFETY: as above.
+        unsafe { (cb.selection)(cb.ctx, tag, start as u32, end as u32) };
     }
     settle(s, tx)
 }

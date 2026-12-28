@@ -23,6 +23,13 @@ pub const POINTER_BOX_NONE: u32 = 4;
 pub const POINTER_BOX_ONLY: u32 = 8;
 pub const HIDDEN: u32 = 16;
 
+const MULTILINE: u32 = 1;
+const EDITABLE: u32 = 2;
+const SECURE: u32 = 4;
+const SUBMITS: u32 = 8;
+const BLURS: u32 = 16;
+const AUTOFOCUS: u32 = 32;
+
 const RUN_WORDS: usize = 10;
 const TEXT_HEADER_WORDS: usize = 8;
 
@@ -79,8 +86,17 @@ pub struct Input {
     pub weight: f32,
     pub mono: bool,
     pub multiline: bool,
+    pub editable: bool,
+    pub secure: bool,
+    /// Enter submits, and `blurs` then drops the keyboard.
+    pub submits: bool,
+    pub blurs: bool,
+    pub autofocus: bool,
     pub inset: [f32; 4],
     pub serial: u32,
+    /// The selection React asked for, in bytes, and how often it has asked (0: never).
+    pub select: [usize; 2],
+    pub select_serial: u32,
 }
 
 #[derive(Default)]
@@ -188,9 +204,16 @@ impl Scene {
                         size: points(a[7]),
                         weight: a[8] as f32,
                         mono: a[9] == 1,
-                        multiline: a[10] & 1 != 0,
+                        multiline: a[10] & MULTILINE != 0,
+                        editable: a[10] & EDITABLE != 0,
+                        secure: a[10] & SECURE != 0,
+                        submits: a[10] & SUBMITS != 0,
+                        blurs: a[10] & BLURS != 0,
+                        autofocus: a[10] & AUTOFOCUS != 0,
                         inset: four(&a[11..]),
                         serial: a[15],
+                        select: [a[16] as usize, a[17] as usize],
+                        select_serial: a[18],
                     })
                 }
                 SCROLL => self.node(a[0]).scroll = [points(a[1]), points(a[2])],

@@ -17,9 +17,9 @@ pub struct Callbacks {
     pub text: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32),
     pub focus: unsafe extern "C" fn(*mut c_void, i32, i32),
     pub closed: unsafe extern "C" fn(*mut c_void),
-    /// Not sent yet: Enter in a field is ignored.
-    #[allow(dead_code)]
     pub submit: unsafe extern "C" fn(*mut c_void, i32),
+    pub key: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32),
+    pub selection: unsafe extern "C" fn(*mut c_void, i32, u32, u32),
 }
 
 /// # Safety

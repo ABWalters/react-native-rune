@@ -79,6 +79,16 @@ void onSubmit(void *ctx, int32_t tag) {
   app.mounting.submit(tag);
   settle();
 }
+void onKey(void *ctx, int32_t tag, const uint8_t *utf8, uint32_t len) {
+  auto &app = *static_cast<App *>(ctx);
+  app.mounting.key(tag, std::string(reinterpret_cast<const char *>(utf8), len));
+  settle();
+}
+void onSelection(void *ctx, int32_t tag, uint32_t start, uint32_t end) {
+  auto &app = *static_cast<App *>(ctx);
+  app.mounting.selection(tag, start, end);
+  settle();
+}
 void onClosed(void *) { backend.quit(); }
 
 template <typename T>
@@ -124,7 +134,8 @@ int main(int argc, char **argv) {
   if (const char *n = getenv("RNRUNE_RELOADS")) app->reloads = atoi(n);
   if (const char *r = getenv("RNRUNE_READY")) app->ready = r;
   rn_callbacks callbacks{app,     onResize, onWake,  onPointer, onWheel,
-                         onText,  onFocus,  onClosed, onSubmit};
+                         onText,  onFocus,  onClosed, onSubmit,
+                         onKey,   onSelection};
   // A toolkit may call exit() inside run(), as Rune does when its compositor goes away. Leave
   // before C++ globals are destroyed under the JavaScript thread. A failure status is lost here.
   std::atexit([] {

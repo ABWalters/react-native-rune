@@ -6,6 +6,8 @@ import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-nat
 export default function App() {
   const [presses, setPresses] = useState(0);
   const [text, setText] = useState('');
+  const [secret, setSecret] = useState('');
+  const [selection, setSelection] = useState<{ start: number; end: number }>();
   const { width } = useWindowDimensions();
   useEffect(() => console.warn('smoke: mounted'), []);
   useEffect(() => console.warn(`smoke: width=${width}`), [width]);
@@ -35,8 +37,40 @@ export default function App() {
           setText(next);
           console.warn(`smoke: text=${next}`);
         }}
+        onKeyPress={({ nativeEvent: e }) => console.warn(`smoke: key=${e.key}`)}
+        selection={selection}
+        onSelectionChange={({ nativeEvent: { selection: s } }) => {
+          console.warn(`smoke: selection=${s.start},${s.end}`);
+          // Ask once: a selection that stays set is put back after every move.
+          if (s.start === 1 && s.end === 3) setSelection(undefined);
+        }}
         style={[box, { top: 80, padding: 8, backgroundColor: '#e5e7eb' }]}
       />
+      <TextInput
+        autoFocus
+        secureTextEntry
+        value={secret}
+        onChangeText={(next) => {
+          setSecret(next);
+          console.warn(`smoke: secret=${next}`);
+        }}
+        onSubmitEditing={({ nativeEvent: e }) => console.warn(`smoke: submitted=${e.text}`)}
+        onBlur={() => console.warn('smoke: secret blurred')}
+        style={[box, { top: 140, padding: 8, backgroundColor: '#e5e7eb' }]}
+      />
+      <TextInput
+        editable={false}
+        defaultValue="fixed"
+        onChangeText={(next) => console.warn(`smoke: locked=${next}`)}
+        onFocus={() => console.warn('smoke: locked focused')}
+        style={[box, { top: 200, padding: 8, backgroundColor: '#e5e7eb' }]}
+      />
+      <Pressable
+        onPress={() => setSelection({ start: 1, end: 3 })}
+        style={[box, { top: 260, backgroundColor: '#2563eb' }]}
+      >
+        <Text>Select</Text>
+      </Pressable>
     </View>
   );
 }

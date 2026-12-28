@@ -1,5 +1,6 @@
 // The library's input, turned into React Native's events, and scrolling.
 #include "mounting.h"
+#include "text_units.h"
 
 #include <react/renderer/components/scrollview/ScrollViewEventEmitter.h>
 #include <react/renderer/components/scrollview/ScrollViewState.h>
@@ -13,20 +14,6 @@
 namespace rnhost {
 
 namespace {
-
-// The bytes of the UTF-8 character at `at`.
-size_t charBytes(const std::string &s, size_t at) {
-  size_t end = at + 1;
-  while (end < s.size() && (s[end] & 0xc0) == 0x80) end++;
-  return end - at;
-}
-
-// Length as `maxLength` counts it: UTF-16 units.
-long units16(const std::string &s) {
-  long count = 0;
-  for (size_t at = 0; at < s.size(); at += charBytes(s, at)) count += charBytes(s, at) == 4 ? 2 : 1;
-  return count;
-}
 
 // `after` with as much of what was inserted into `before` as `max` allows.
 std::string limited(const std::string &before, const std::string &after, int max) {
@@ -199,6 +186,30 @@ void Mounting::submit(Tag tag) {
   metrics.eventCount = node->eventCount;
   metrics.target = tag;
   emitter->onSubmitEditing(metrics);
+}
+
+void Mounting::key(Tag tag, std::string name) {
+  auto *node = find(tag);
+  if (!node) return;
+  if (auto emitter =
+          std::dynamic_pointer_cast<const TextInputEventEmitter>(node->view.eventEmitter)) {
+    emitter->onKeyPress({std::move(name), node->eventCount});
+  }
+}
+
+void Mounting::selection(Tag tag, size_t start, size_t end) {
+  auto *node = find(tag);
+  if (!node) return;
+  auto emitter = std::dynamic_pointer_cast<const TextInputEventEmitter>(node->view.eventEmitter);
+  if (!emitter) return;
+  TextInputEventEmitter::Metrics metrics{};
+  metrics.text = node->value;
+  metrics.eventCount = node->eventCount;
+  metrics.target = tag;
+  long from = units16(node->value, start);
+  metrics.selectionRange.location = from;
+  metrics.selectionRange.length = units16(node->value, end) - from;
+  emitter->onSelectionChange(metrics);
 }
 
 void Mounting::focus(Tag tag, bool focused) {
