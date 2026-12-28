@@ -13,6 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from input_method import InputMethod
 from pointer import Pointer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,6 +70,7 @@ def window(app, run):
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
     env = {k: v for k, v in os.environ.items() if k not in private}
     env["XDG_RUNTIME_DIR"] = str(run)
+    env["LC_ALL"] = "C.UTF-8"  # for the dead key tables, whatever the machine speaks
     env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={run}/no-bus"
     config = run / "sway.conf"
     # grim cannot capture every width with every renderer: keep it a multiple of 4.
@@ -149,6 +151,27 @@ def window(app, run):
         type_text("-k", "End", "-k", "Return")
         seen("smoke: key=Enter")
         print("ok keys and selection")
+
+        # A dead key, then the letter it accents.
+        pointer.click(120, 100)
+        type_text("-k", "End", "-k", "dead_acute", "-k", "e")
+        seen("smoke: text=heloé")
+        print("ok dead key")
+        method = InputMethod(env["XDG_RUNTIME_DIR"], env["WAYLAND_DISPLAY"])
+        # The seat has a keyboard only while wtype runs: keep one for the whole composition.
+        keyboard = subprocess.Popen(["wtype", "-s", "500", "-k", "End", "-s", "8000"], env=env)
+        processes.append(keyboard)
+        time.sleep(0.3)
+        pointer.click(120, 160)  # another field and back, so that it asks for the input method
+        pointer.click(120, 100)
+        method.activate()
+        time.sleep(0.5)
+        method.compose("にほ")
+        method.insert("日本")
+        seen("smoke: text=heloé日本")
+        if "smoke: text=heloéにほ" in app_log.read_text(errors="replace"):
+            sys.exit("text still being composed reached React")
+        print("ok input method")
         socket = next(run.glob("sway-ipc.*.sock"))
         subprocess.run(["swaymsg", "-q", "-s", socket, "output", "HEADLESS-1", "resolution",
                         "600x400"], env=env, check=True, timeout=10)

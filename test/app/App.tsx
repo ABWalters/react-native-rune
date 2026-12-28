@@ -39,9 +39,11 @@ export default function App() {
         }}
         onKeyPress={({ nativeEvent: e }) => console.warn(`smoke: key=${e.key}`)}
         selection={selection}
-        onSelectionChange={({ nativeEvent: { selection: s } }) =>
-          console.warn(`smoke: selection=${s.start},${s.end}`)
-        }
+        onSelectionChange={({ nativeEvent: { selection: s } }) => {
+          console.warn(`smoke: selection=${s.start},${s.end}`);
+          // Ask once: a selection that stays set is put back after every move.
+          if (s.start === 1 && s.end === 3) setSelection(undefined);
+        }}
         style={[box, { top: 80, padding: 8, backgroundColor: '#e5e7eb' }]}
       />
       <TextInput
