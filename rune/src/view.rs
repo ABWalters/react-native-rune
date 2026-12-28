@@ -4,11 +4,12 @@ use std::cell::Cell;
 
 use rune::text::{Span, add_static_font, with_families};
 use rune::{
-    Align, Color, Drag, El, Phase, Shadow, TextStyle, Tx, WheelEvent, el, rich, text_input,
+    Align, Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextStyle, Tx, WheelEvent, el, rich,
+    text_input,
 };
 
 use crate::scene::*;
-use crate::{MONO, SANS, State, callbacks, edited, settle};
+use crate::{MONO, SANS, State, callbacks, edited, settle, watch_selection};
 
 pub fn key(tag: i32) -> String {
     format!("n{tag}")
@@ -118,7 +119,9 @@ fn label(text: &Text, w: f32, h: f32) -> Option<El> {
 }
 
 fn field(tag: i32, input: &Input, s: &State, w: f32, h: f32) -> Option<El> {
-    let edit = &s.fields.get(&tag)?.edit;
+    let state = s.fields.get(&tag)?;
+    watch_selection(tag, state);
+    let edit = &state.edit;
     let mut font = TextStyle::new(input.size, input.weight);
     if input.mono {
         font = font.mono();
@@ -139,6 +142,19 @@ fn field(tag: i32, input: &Input, s: &State, w: f32, h: f32) -> Option<El> {
         .on_input_change(move |s: &mut State, tx: &mut Tx| {
             edited(s, tag);
             settle(s, tx);
+        })
+        .on_key_preview(move |s: &mut State, ev: &KeyEvent, tx: &mut Tx| {
+            let name = match &ev.key {
+                Key::Text(text) if !ev.mods.cmd => text.as_str(),
+                Key::Enter => "Enter",
+                Key::Backspace => "Backspace",
+                _ => return false,
+            };
+            let cb = callbacks();
+            // SAFETY: the host's callback, on the drawing thread, with a buffer that outlives it.
+            unsafe { (cb.key)(cb.ctx, tag, name.as_ptr(), name.len() as u32) };
+            settle(s, tx);
+            false
         })
         .on_focus_change(move |s: &mut State, focused: bool, tx: &mut Tx| {
             let cb = callbacks();

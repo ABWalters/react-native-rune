@@ -94,6 +94,9 @@ pub struct Input {
     pub autofocus: bool,
     pub inset: [f32; 4],
     pub serial: u32,
+    /// The selection React asked for, in bytes, and how often it has asked (0: never).
+    pub select: [usize; 2],
+    pub select_serial: u32,
 }
 
 #[derive(Default)]
@@ -209,6 +212,8 @@ impl Scene {
                         autofocus: a[10] & AUTOFOCUS != 0,
                         inset: four(&a[11..]),
                         serial: a[15],
+                        select: [a[16] as usize, a[17] as usize],
+                        select_serial: a[18],
                     })
                 }
                 SCROLL => self.node(a[0]).scroll = [points(a[1]), points(a[2])],

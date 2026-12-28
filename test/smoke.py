@@ -135,6 +135,20 @@ def window(app, run):
         # The seat has no keyboard until wtype makes one: give the app time to take it up.
         subprocess.run(["wtype", "-s", "500", "-d", "30", "hello"], env=env, check=True, timeout=20)
         seen("smoke: text=hello")
+        seen("smoke: key=h")
+        seen("smoke: selection=5,5")
+        type_text("-k", "Left", "-k", "Left")
+        seen("smoke: selection=3,3")
+        type_text("-k", "BackSpace")
+        seen("smoke: key=Backspace")
+        seen("smoke: text=helo")
+        # The selection prop.
+        pointer.click(120, 280)
+        seen("smoke: selection=1,3")
+        pointer.click(30, 100)
+        type_text("-k", "End", "-k", "Return")
+        seen("smoke: key=Enter")
+        print("ok keys and selection")
         socket = next(run.glob("sway-ipc.*.sock"))
         subprocess.run(["swaymsg", "-q", "-s", socket, "output", "HEADLESS-1", "resolution",
                         "600x400"], env=env, check=True, timeout=10)

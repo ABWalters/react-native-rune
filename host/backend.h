@@ -55,8 +55,10 @@ enum { RN_TEXT_HEADER_WORDS = 8, RN_RUN_WORDS = 10 };
 
 /* RN_INPUT: value offset, length, placeholder offset, length, placeholder colour, colour, size,
  * weight, family, flags (RN_INPUT_*), inset left, top, right, bottom,
- * value serial: the library replaces what the field holds when this changes, and only then. */
-enum { RN_INPUT_WORDS = 15 };
+ * value serial: the library replaces what the field holds when this changes, and only then.
+ * Then the selection React asked for: start, end (byte offsets), and how often it has asked
+ * (0: never). */
+enum { RN_INPUT_WORDS = 18 };
 enum {
   RN_INPUT_MULTILINE = 1,
   RN_INPUT_EDITABLE = 2,
@@ -82,6 +84,10 @@ typedef struct rn_callbacks {
   void (*closed)(void *ctx);
   /* Enter in a field whose flags have RN_INPUT_SUBMITS. */
   void (*submit)(void *ctx, int32_t tag);
+  /* A key pressed in a field, before it acts: "Enter", "Backspace" or the text it types. */
+  void (*key)(void *ctx, int32_t tag, const uint8_t *utf8, uint32_t len);
+  /* A field's caret or selection moved. start <= end, byte offsets into its text. */
+  void (*selection)(void *ctx, int32_t tag, uint32_t start, uint32_t end);
 } rn_callbacks;
 
 /* Opens a window of width x height points and runs until quit. Returns 0 on success. */

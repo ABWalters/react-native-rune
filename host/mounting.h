@@ -25,6 +25,8 @@ class Mounting {
   void text(facebook::react::Tag tag, std::string value);
   void focus(facebook::react::Tag tag, bool focused);
   void submit(facebook::react::Tag tag);
+  void key(facebook::react::Tag tag, std::string name);
+  void selection(facebook::react::Tag tag, size_t start, size_t end);  // byte offsets
 
   size_t size() const { return nodes_.size(); }
   bool hasText(const std::string &needle) const;
@@ -40,12 +42,19 @@ class Mounting {
     std::string propValue;
     uint32_t serial = 0;
     int eventCount = 0;
+    // The selection React last asked for, in UTF-16 units, and how often it has asked.
+    int selectStart = 0, selectEnd = 0;
+    uint32_t selectSerial = 0;
+    std::pair<int, int> propSelection{-1, -1};
   };
 
   Node *find(facebook::react::Tag tag);
   void encode(Batch &batch, Node &node);
   void encodeRoot(Batch &batch, float width, float height);
   void encodeInput(Batch &batch, Node &node);
+  static void select(Node &node, int start, int end) {
+    node.selectStart = start, node.selectEnd = end, node.selectSerial++;
+  }
   void scrollTo(Batch &batch, Node &node, float x, float y, bool force);
   void send(Batch &batch);
   std::pair<float, float> origin(facebook::react::Tag tag);

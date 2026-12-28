@@ -1,5 +1,6 @@
 // The mounted tree and the ops made from it. Input handling is in input.cpp.
 #include "mounting.h"
+#include "text_units.h"
 
 #include <react/renderer/components/iostextinput/TextInputProps.h>
 #include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
@@ -144,6 +145,13 @@ void Mounting::encodeInput(Batch &batch, Node &node) {
       node.serial++;
     }
   }
+  if (props.selection) {
+    std::pair<int, int> wanted{props.selection->start, props.selection->end};
+    if (wanted != node.propSelection) {
+      node.propSelection = wanted;
+      select(node, wanted.first, wanted.second);
+    }
+  }
   const auto &a = props.textAttributes;
   float size = std::isnan(a.fontSize) ? 14 : a.fontSize;
   const auto &insets = node.view.layoutMetrics.contentInsets;
@@ -164,7 +172,9 @@ void Mounting::encodeInput(Batch &batch, Node &node) {
        a.foregroundColor ? argb(a.foregroundColor) : 0xff000000u, units(size),
        static_cast<uint32_t>(fontWeightOf(a)), static_cast<uint32_t>(fontFamilyOf(a)),
        flags, units(insets.left), units(insets.top),
-       units(insets.right), units(insets.bottom), node.serial});
+       units(insets.right), units(insets.bottom), node.serial,
+       static_cast<uint32_t>(bytesAt(node.value, node.selectStart)),
+       static_cast<uint32_t>(bytesAt(node.value, node.selectEnd)), node.selectSerial});
   batch.end(at);
 }
 
@@ -246,11 +256,15 @@ void Mounting::command(Tag tag, const std::string &name, const folly::dynamic &a
   } else if (name == "focus" || name == "blur") {
     batch.op(RN_FOCUS, {static_cast<uint32_t>(tag), name == "focus" ? 1u : 0u});
   } else if (name == "setTextAndSelection" && node->kind == RN_KIND_INPUT) {
-    if (args[0].asInt() >= node->eventCount && args[1].isString() &&
-        args[1].getString() != node->value) {
-      node->value = args[1].getString();
-      node->serial++;
-      encodeInput(batch, *node);
+    if (args[0].asInt() >= node->eventCount) {
+      bool changed = args[1].isString() && args[1].getString() != node->value;
+      if (changed) {
+        node->value = args[1].getString();
+        node->serial++;
+      }
+      int start = args.size() > 3 ? args[2].asInt() : -1;
+      if (start >= 0) select(*node, start, args[3].asInt());
+      if (changed || start >= 0) encodeInput(batch, *node);
     }
   }
   send(batch);
