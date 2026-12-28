@@ -15,9 +15,18 @@ BUILD = Path(os.environ.get("RNRUNE_BUILD", ROOT / "build")).resolve()
 SUFFIX = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
 
 
+def bash():
+    """Git's bash on Windows, where plain `bash` starts the Linux subsystem's."""
+    if sys.platform != "win32":
+        return "bash"
+    # <Git>/mingw64/libexec/git-core
+    core = subprocess.check_output(["git", "--exec-path"], text=True).strip()
+    return Path(core).parents[2] / "bin/bash.exe"
+
+
 def bundle(entry):
     out = BUILD / "bundles" / f"{Path(entry).parent.name}.hbc"
-    subprocess.run(["bash", "scripts/bundle.sh", entry, out.as_posix()], cwd=ROOT, check=True)
+    subprocess.run([bash(), "scripts/bundle.sh", entry, out.as_posix()], cwd=ROOT, check=True)
     return out
 
 

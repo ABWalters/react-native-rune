@@ -1,7 +1,12 @@
 # Sourced by the other scripts: where the repository is and where it builds.
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# A directory's full path, in the form the programs here read: on Windows D:/..., not Git's /d/...
+case $(uname -s) in
+  MINGW* | MSYS*) absolute() { (cd "$1" && pwd -W); } ;;
+  *) absolute() { (cd "$1" && pwd); } ;;
+esac
+root=$(absolute "$(dirname "${BASH_SOURCE[0]}")/..")
 mkdir -p "${RNRUNE_BUILD:-$root/build}"
-build=$(cd "${RNRUNE_BUILD:-$root/build}" && pwd)
+build=$(absolute "${RNRUNE_BUILD:-$root/build}")
 # What a shared library's file name ends in.
 case $(uname -s) in
   Darwin) dylib=dylib ;;

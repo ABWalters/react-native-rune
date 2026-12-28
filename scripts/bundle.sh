@@ -5,11 +5,12 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 entry=$(realpath "${1:?usage: bundle.sh <App.tsx> [out.hbc]}")
-app=$(dirname "$entry")
+app=$(absolute "$(dirname "$entry")")
+entry=$app/$(basename "$entry")
 name=$(basename "$app")
 out=${2:-$build/bundles/$name.hbc}
 mkdir -p "$(dirname "$out")"
-out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
+out=$(absolute "$(dirname "$out")")/$(basename "$out")
 stage=$build/stage/$name
 rm -rf "$stage"
 mkdir -p "$stage" "$build/tmp"
@@ -19,8 +20,14 @@ cp "$root/js/metro.config.js" "$stage/"
 echo "module.exports = { presets: ['module:@react-native/babel-preset'] };" >"$stage/babel.config.js"
 # React Native's CLI looks for these two in the project's package.json.
 cp "$root/package.json" "$stage/package.json"
-ln -s "$root/node_modules" "$stage/node_modules"
-relative=$(node -p 'require("path").relative(process.argv[1], process.argv[2])' "$stage" "$entry")
+if [[ $dylib == dll ]]; then  # Git's ln copies; a junction needs no rights, as a link would.
+  MSYS_NO_PATHCONV=1 cmd /c mklink /J "$(cygpath -w "$stage/node_modules")" \
+    "$(cygpath -w "$root/node_modules")" >/dev/null
+else
+  ln -s "$root/node_modules" "$stage/node_modules"
+fi
+relative=$(node -p 'const p = require("path"); p.relative(process.argv[1], process.argv[2]).split(p.sep).join("/")' \
+  "$stage" "$entry")
 cat >"$stage/index.js" <<EOT
 import { AppRegistry } from 'react-native';
 import App from './$relative';
