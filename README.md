@@ -32,7 +32,7 @@ Everything is built into `./build`, or `$RNRUNE_BUILD`.
 `maxLength`, focus and blur, multi-line, `secureTextEntry`, `editable`, `autoFocus`,
 `onSubmitEditing`, `onKeyPress`, `selection` and `onSelectionChange`), dead keys, Wayland input
 methods (as for Chinese or Japanese), screen reader labels, hints, roles, states, hidden content
-and activation, and copying to the
+and activation, Tab to a `Pressable` and Return or Space to press it, and copying to the
 clipboard with React Native's `Clipboard.setString`. The JavaScript is React Native's iOS flavour.
 
 ## What does not work yet
@@ -41,7 +41,7 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - Screen readers are tested only with a stand-in on Linux, not with Orca. Custom
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
-- `Pressable` cannot be reached or pressed with the keyboard.
+- A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
 - No images, animation, multiple windows, or hot reload.
 - No native modules, so no Expo modules and no libraries with their own native code.
 - Span backgrounds are not drawn, and only one shadow layer is.

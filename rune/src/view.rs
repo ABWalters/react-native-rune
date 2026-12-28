@@ -307,11 +307,11 @@ fn node(
     if let Some(input) = &node.input {
         element = element.children(field(tag, input, &node.access, s, b.w, b.h));
     } else {
-        let (described, activatable) = a11y::element(element, scene, node);
+        let target = (tag, [(at.x + b.w / 2.0) * UNIT, (at.y + b.h / 2.0) * UNIT]);
+        let (described, activatable) = a11y::element(element, scene, node, target);
         element = described;
         if activatable {
-            let centre = [(at.x + b.w / 2.0) * UNIT, (at.y + b.h / 2.0) * UNIT];
-            targets.insert(key(tag).to_string(), (tag, centre));
+            targets.insert(key(tag), target);
         }
     }
     let below = Parent {
