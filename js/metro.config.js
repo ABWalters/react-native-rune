@@ -1,5 +1,5 @@
 // Bundles an app that may live outside this repository, using this repository's React Native.
-// scripts/bundle.sh copies this file next to the generated entry point.
+// scripts/stage.sh copies this file next to the generated entry point.
 const path = require('path');
 
 const root = process.env.RNRUNE_ROOT;
@@ -14,6 +14,10 @@ const ours = /^(react|react-native|@react-native)($|\/)/;
 
 module.exports = mergeConfig(getDefaultConfig(__dirname), {
   watchFolders: [modules, app],
+  server: {
+    // React Native's C++ host layer asks for Android's JavaScript; this host runs iOS's.
+    rewriteRequestUrl: (url) => url.replace('platform=android', 'platform=ios'),
+  },
   resolver: {
     nodeModulesPaths: [modules],
     resolveRequest: (context, name, platform) => {

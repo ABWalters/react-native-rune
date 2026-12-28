@@ -1,4 +1,4 @@
-// usage: rnhost <librn_*.so> <bundle> [--size WxH] [--title T]
+// usage: rnhost <librn_*.so> <bundle> [--size WxH] [--title T] [--metro host:port]
 // Environment: RNRUNE_RELOADS=n reloads the app n times once it shows the text in
 // RNRUNE_READY, then quits, with status 1 if it did not get that far.
 #include "runtime.h"
@@ -13,7 +13,7 @@ namespace rnhost {
 namespace {
 
 struct App {
-  std::string bundle;
+  std::string bundle, metro;
   Screen screen;
   Mounting mounting;
   std::unique_ptr<Runtime> runtime;
@@ -39,7 +39,7 @@ void onResize(void *ctx, int32_t width, int32_t height, float scale) {
   Screen screen{static_cast<float>(width) / RN_UNIT, static_cast<float>(height) / RN_UNIT, scale};
   if (!app.runtime) {
     app.screen = screen;
-    app.runtime = std::make_unique<Runtime>(app.bundle, app.screen, app.mounting);
+    app.runtime = std::make_unique<Runtime>(app.bundle, app.metro, app.screen, app.mounting);
     app.runtime->start();
   } else if (screen.width != app.screen.width || screen.height != app.screen.height) {
     app.screen = screen;
@@ -115,15 +115,17 @@ void load(void *library, T &target, const char *name) {
 int main(int argc, char **argv) {
   using namespace rnhost;
   if (argc < 3) {
-    fprintf(stderr, "usage: %s <librn_*.so> <bundle> [--size WxH] [--title T]\n", argv[0]);
+    fprintf(stderr, "usage: %s <librn_*.so> <bundle> [--size WxH] [--title T] [--metro host:port]\n",
+            argv[0]);
     return 2;
   }
   FLAGS_minloglevel = google::GLOG_ERROR;  // React Native logs its every step
   uint32_t width = 390, height = 844;
-  std::string title = "rnhost";
+  std::string title = "rnhost", metro;
   for (int i = 3; i + 1 < argc; i += 2) {
     if (!strcmp(argv[i], "--size")) sscanf(argv[i + 1], "%ux%u", &width, &height);
     if (!strcmp(argv[i], "--title")) title = argv[i + 1];
+    if (!strcmp(argv[i], "--metro")) metro = argv[i + 1];
   }
   void *library = openLibrary(argv[1]);
   if (!library) return 2;
@@ -138,6 +140,7 @@ int main(int argc, char **argv) {
   // Never destroyed: at exit the process takes JavaScript with it, as on iOS and Android.
   auto *app = new App();
   app->bundle = argv[2];
+  app->metro = metro;
   if (const char *n = getenv("RNRUNE_RELOADS")) app->reloads = atoi(n);
   if (const char *r = getenv("RNRUNE_READY")) app->ready = r;
   rn_callbacks callbacks{app,     onResize, onWake,  onPointer, onWheel,

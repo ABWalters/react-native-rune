@@ -26,7 +26,7 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
 - [ ] 2. **Host foundation.**
   - [x] Run on React Native's own C++ host layer (`ReactCxxPlatform`) in place of a hand-written
     one: JavaScript thread, timers, scheduler and module lookup.
-  - [ ] Metro with fast refresh, and reload from it.
+  - [x] Metro with fast refresh, and reload from it.
   - [ ] A public interface for add-on native components and modules.
 - [ ] 3. **Core capability.** Images, animation, the remaining core components (`Modal`, `Switch`,
   `ActivityIndicator`), text styles, hover and keyboard events, networking, dark mode, `Alert` and

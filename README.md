@@ -27,7 +27,17 @@ scripts/run.sh build/bundles/example.hbc --size 400x720
 
 To run your own screen, point `bundle.sh` at a file that exports a component by default. It may
 live anywhere. `react` and `react-native` come from this repository; other packages are found in
-your app's `node_modules` or here. There is no hot reload, so bundle again after a change.
+your app's `node_modules` or here.
+
+While working on a screen, run it from Metro instead, and saved changes show in the running app
+(fast refresh keeps component state):
+
+```sh
+scripts/dev.sh example/App.tsx --size 400x720
+```
+
+Metro listens on this machine only, on port 8081 or `$RNRUNE_METRO_PORT`. Only Linux is tested.
+Errors are printed to the terminal; there is no in-app error screen.
 
 Everything is built into `./build`, or `$RNRUNE_BUILD`.
 
@@ -48,9 +58,9 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
-- No images, animation, multiple windows, or hot reload.
+- No images, animation or multiple windows.
 - No native modules, so no Expo modules and no libraries with their own native code.
-- No networking: `fetch` fails.
+- No networking in the app: `fetch` fails.
 - Span backgrounds are not drawn, and only one shadow layer is.
 
 ## How it is put together

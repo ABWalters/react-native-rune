@@ -69,6 +69,10 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         "osVersion", "18.0")("systemName", "iOS")("interfaceIdiom", "phone"));
   } else if (name == "DeviceInfo") {
     module->constants(folly::dynamic::object("Dimensions", dimensions(screen)));
+  } else if (name == "SettingsManager") {  // iOS's user defaults, which development mode reads
+    module->constants(folly::dynamic::object("settings", folly::dynamic::object()))
+        .method("setValues", nothing)
+        .method("deleteValues", nothing);
   } else if (name == "SourceCode") {
     module->constants(folly::dynamic::object("scriptURL", "file:///main.jsbundle"));
   } else if (name == "AppState") {
@@ -91,7 +95,7 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         .method("setColorScheme", nothing)
         .method("addListener", nothing)
         .method("removeListeners", nothing);
-  } else if (name == "KeyboardObserver") {
+  } else if (name == "KeyboardObserver" || name == "LinkingManager") {
     module->method("addListener", nothing).method("removeListeners", nothing);
   } else if (name == "Clipboard") {
     module->method("setString", [](jsi::Runtime &rt, const jsi::Value *args, size_t) {

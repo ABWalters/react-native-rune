@@ -19,7 +19,8 @@ namespace rnhost {
 
 class Runtime {
  public:
-  Runtime(std::string bundle, Screen screen, Mounting &mounting);
+  // With a development server ("host:port"), `bundle` names the entry point it serves.
+  Runtime(std::string bundle, std::string metro, Screen screen, Mounting &mounting);
   ~Runtime();
   void start();
   void reload();
@@ -36,7 +37,7 @@ class Runtime {
   std::shared_ptr<Mounter> mounter_;
   std::shared_ptr<facebook::react::RunLoopObserverManager> events_;
   std::unique_ptr<facebook::react::ReactHost> host_;
-  const std::string bundle_;
+  const std::string bundle_, metro_;
   Screen screen_;
   Mounting &mounting_;
 };
