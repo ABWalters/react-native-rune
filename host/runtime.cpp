@@ -247,7 +247,13 @@ void Runtime::resize(Screen screen) {
   screen_ = screen;
   if (!instance_) return;
   mounting_.resize(screen.width, screen.height);
-  instance_->surfaces->constraintSurfaceLayout(kSurface, constraints(), layoutContext());
+  // On the JavaScript thread, so that it cannot collide with a commit of React's. When the two
+  // collide, React Native's retry finds its new views already laid out and never sends their
+  // onLayout, which leaves a FlatList at its first rows.
+  instance_->jsThread->runOnQueue([surfaces = instance_->surfaces.get(), want = constraints(),
+                                   context = layoutContext()] {
+    surfaces->constraintSurfaceLayout(kSurface, want, context);
+  });
   instance_->react->callFunctionOnModule(
       "RCTDeviceEventEmitter", "emit",
       folly::dynamic::array("didUpdateDimensions", dimensions(screen)));
