@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use rune::a11y::Action;
-use rune::{El, LiveRegion, Tx};
+use rune::{El, Key, KeyEvent, LiveRegion, Tx};
 
 use crate::scene::{self, Access, KIND_SCROLL, KIND_TEXT, Node, Scene};
 use crate::{State, callbacks, settle};
@@ -125,9 +125,9 @@ fn text_within(scene: &Scene, node: &Node, into: &mut Vec<String>) {
     }
 }
 
-/// `centre` is where to tap a node that a screen reader activates, in the host's units.
-/// Returns the element and whether a screen reader can activate it.
-pub fn element(element: El, scene: &Scene, node: &Node) -> (El, bool) {
+/// `target` is the node's tag and where to tap it, for keyboards and screen readers to activate.
+/// Returns the element and whether they can.
+pub fn element(element: El, scene: &Scene, node: &Node, target: Target) -> (El, bool) {
     let access = &node.access;
     let has = |flag| access.flags & flag != 0;
     let mut element = described(element, access);
@@ -147,32 +147,48 @@ pub fn element(element: El, scene: &Scene, node: &Node) -> (El, bool) {
         }
     }
     if has(ACCESSIBLE) && !has(DISABLED) && (!plain || control) {
-        element = element.a11y_actions(&[Action::Click]);
+        element = element.a11y_actions(&[Action::Click]).focusable(true).on_key(
+            move |s: &mut State, ev: &KeyEvent, tx: &mut Tx| {
+                let presses = matches!(&ev.key, Key::Enter)
+                    || matches!(&ev.key, Key::Text(text) if text == " ");
+                if presses {
+                    activate(s, target, tx);
+                }
+                presses
+            },
+        );
         activatable = true;
     }
     (element, activatable)
 }
 
-/// The nodes a screen reader can activate: by element key, the tag and where to tap, in the
-/// host's units.
-pub type Targets = HashMap<String, (i32, [f32; 2])>;
+/// A node's tag, and its centre in the host's units.
+pub type Target = (i32, [f32; 2]);
+
+/// The nodes a screen reader can activate, by element key.
+pub type Targets = HashMap<String, Target>;
+
+/// Presses a node: React's `onAccessibilityTap` if it has one, else a tap on it.
+fn activate(s: &mut State, (tag, [x, y]): Target, tx: &mut Tx) {
+    let cb = callbacks();
+    // SAFETY: the host's callbacks, on the drawing thread.
+    unsafe {
+        if (cb.activate)(cb.ctx, tag) == 0 {
+            (cb.pointer)(cb.ctx, 0, tag, x as i32, y as i32);
+            (cb.pointer)(cb.ctx, 1, tag, x as i32, y as i32);
+        }
+    }
+    settle(s, tx);
+}
 
 /// Rune offers an action on an element only where a parent of it takes it, so one handler, on the
 /// window's root, serves every node.
 pub fn activation(root: El, targets: Targets) -> El {
     root.on_a11y_action(move |s: &mut State, key: &str, action: Action, tx: &mut Tx| {
-        let Some(&(tag, [x, y])) = targets.get(key).filter(|_| action == Action::Click) else {
+        let Some(&target) = targets.get(key).filter(|_| action == Action::Click) else {
             return false;
         };
-        let cb = callbacks();
-        // SAFETY: the host's callbacks, on the drawing thread.
-        unsafe {
-            if (cb.activate)(cb.ctx, tag) == 0 {
-                (cb.pointer)(cb.ctx, 0, tag, x as i32, y as i32);
-                (cb.pointer)(cb.ctx, 1, tag, x as i32, y as i32);
-            }
-        }
-        settle(s, tx);
+        activate(s, target, tx);
         true
     })
 }

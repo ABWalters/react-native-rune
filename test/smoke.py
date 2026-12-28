@@ -65,7 +65,7 @@ def region(env, left, top, width, height):
     return [pixels[at:at + width * 3] for at in starts]
 
 
-def screen_reader(env, run, seen, processes):
+def screen_reader(env, run, seen, processes, click):
     """What a screen reader is told about the screen, and activating a button and a checkbox."""
     quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     launcher = next(p for p in ("/usr/lib/at-spi-bus-launcher", "/usr/libexec/at-spi-bus-launcher")
@@ -111,6 +111,19 @@ def screen_reader(env, run, seen, processes):
     reader("Press")
     seen("smoke: presses=2")
     print("ok screen reader")
+    # The keyboard: Tab to a button and press it. A click puts the focus somewhere known first.
+    click(120, 40)
+    seen("smoke: presses=3")
+    subprocess.run(["wtype", "-s", "500", "-k", "Return", "-s", "200", "-k", "space"], env=env,
+                   check=True)
+    seen("smoke: presses=5")
+    print("ok keyboard press")
+    # Tab reaches controls: back from the first field is the first button.
+    click(120, 100)
+    subprocess.run(["wtype", "-s", "500", "-M", "shift", "-k", "Tab", "-m", "shift", "-s", "200",
+                    "-k", "Return"], env=env, check=True)
+    seen("smoke: presses=6")
+    print("ok tab")
 
 
 def window(app, run):
@@ -222,7 +235,7 @@ def window(app, run):
         if "smoke: text=heloéにほ" in app_log.read_text(errors="replace"):
             sys.exit("text still being composed reached React")
         print("ok input method")
-        screen_reader(env, run, seen, processes)
+        screen_reader(env, run, seen, processes, pointer.click)
         socket = next(run.glob("sway-ipc.*.sock"))
         subprocess.run(["swaymsg", "-q", "-s", socket, "output", "HEADLESS-1", "resolution",
                         "600x400"], env=env, check=True, timeout=10)
