@@ -18,6 +18,7 @@ pub struct Callbacks {
     pub focus: unsafe extern "C" fn(*mut c_void, i32, i32),
     pub closed: unsafe extern "C" fn(*mut c_void),
     pub submit: unsafe extern "C" fn(*mut c_void, i32),
+    pub activate: unsafe extern "C" fn(*mut c_void, i32) -> i32,
     pub key: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32),
     pub selection: unsafe extern "C" fn(*mut c_void, i32, u32, u32),
 }

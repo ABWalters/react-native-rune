@@ -25,6 +25,7 @@ class Mounting {
   void text(facebook::react::Tag tag, std::string value);
   void focus(facebook::react::Tag tag, bool focused);
   void submit(facebook::react::Tag tag);
+  bool activate(facebook::react::Tag tag);  // false: no onAccessibilityTap
   void key(facebook::react::Tag tag, std::string name);
   void selection(facebook::react::Tag tag, size_t start, size_t end);  // byte offsets
 
@@ -46,12 +47,14 @@ class Mounting {
     int selectStart = 0, selectEnd = 0;
     uint32_t selectSerial = 0;
     std::pair<int, int> propSelection{-1, -1};
+    bool described = false;  // the library holds accessibility words for it
   };
 
   Node *find(facebook::react::Tag tag);
   void encode(Batch &batch, Node &node);
   void encodeRoot(Batch &batch, float width, float height);
   void encodeInput(Batch &batch, Node &node);
+  void encodeAccessibility(Batch &batch, Node &node);
   static void select(Node &node, int start, int end) {
     node.selectStart = start, node.selectEnd = end, node.selectSerial++;
   }

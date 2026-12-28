@@ -65,13 +65,59 @@ def region(env, left, top, width, height):
     return [pixels[at:at + width * 3] for at in starts]
 
 
+def screen_reader(env, run, seen, processes):
+    """What a screen reader is told about the screen, and activating a button and a checkbox."""
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    launcher = next(p for p in ("/usr/lib/at-spi-bus-launcher", "/usr/libexec/at-spi-bus-launcher")
+                    if Path(p).exists())
+    processes.append(subprocess.Popen([launcher, "--launch-immediately"], env=env, **quiet))
+
+    def call(*command):
+        return subprocess.run(command, env=env, capture_output=True, text=True, check=True,
+                              timeout=30).stdout
+
+    call("gdbus", "wait", "--session", "--timeout", "10", "org.a11y.Bus")
+    bus = ["gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus"]
+    address = call(*bus, "--method", "org.a11y.Bus.GetAddress").split("'")[1]
+    # The private accessibility bus cannot activate its registry: start it by hand.
+    registry = launcher.replace("at-spi-bus-launcher", "at-spi2-registryd")
+    private = {**env, "AT_SPI_BUS_ADDRESS": address}
+    processes.append(subprocess.Popen([registry], env=private, **quiet))
+    # Apps publish their tree only when a screen reader has switched accessibility on.
+    call(*bus, "--method", "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled",
+         "<true>")
+
+    def reader(*args):
+        # The system's Python, which is the one with the AT-SPI bindings.
+        try:
+            return call("/usr/bin/python3", ROOT / "test/atspi.py", *args)
+        except subprocess.CalledProcessError as error:
+            sys.exit(error.stderr)
+
+    wait_for("the accessibility tree", lambda: "'Agree'" in reader())
+    tree = reader()
+    print(tree)
+    checkbox = "check box 'Agree' hint='Accepts the terms'"
+    for expected in ("panel 'Press'", "button 'Select'", checkbox, "'Name'"):
+        if expected not in tree:
+            sys.exit(f"the screen reader is not told {expected!r}")
+    if "Decoration" in tree:
+        sys.exit("the screen reader is told about hidden content")
+    reader("Agree")
+    seen("smoke: agreed=true")
+    wait_for("the checked box", lambda: "'Agree' hint='Accepts the terms' checked" in reader())
+    reader("Press")
+    seen("smoke: presses=2")
+    print("ok screen reader")
+
+
 def window(app, run):
     """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
     env = {k: v for k, v in os.environ.items() if k not in private}
     env["XDG_RUNTIME_DIR"] = str(run)
     env["LC_ALL"] = "C.UTF-8"  # for the dead key tables, whatever the machine speaks
-    env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={run}/no-bus"
+    env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={run}/bus"
     config = run / "sway.conf"
     # grim cannot capture every width with every renderer: keep it a multiple of 4.
     config.write_text("output HEADLESS-1 resolution 400x400 scale 1\ndefault_border none\n")
@@ -88,6 +134,8 @@ def window(app, run):
         print(f"ok {line}")
 
     try:
+        start(["dbus-daemon", "--session", "--nofork", f"--address=unix:path={run}/bus"], env,
+              run / "dbus.log")
         start(["sway", "-c", config], headless, sway_log)
         wayland = wait_for("sway", lambda: list(run.glob("wayland-*[0-9]")), sway_log)
         env["WAYLAND_DISPLAY"] = wayland[0].name
@@ -172,6 +220,7 @@ def window(app, run):
         if "smoke: text=heloéにほ" in app_log.read_text(errors="replace"):
             sys.exit("text still being composed reached React")
         print("ok input method")
+        screen_reader(env, run, seen, processes)
         socket = next(run.glob("sway-ipc.*.sock"))
         subprocess.run(["swaymsg", "-q", "-s", socket, "output", "HEADLESS-1", "resolution",
                         "600x400"], env=env, check=True, timeout=10)

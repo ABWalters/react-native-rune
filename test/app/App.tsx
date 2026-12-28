@@ -8,6 +8,7 @@ export default function App() {
   const [text, setText] = useState('');
   const [secret, setSecret] = useState('');
   const [selection, setSelection] = useState<{ start: number; end: number }>();
+  const [agreed, setAgreed] = useState(false);
   const { width } = useWindowDimensions();
   useEffect(() => console.warn('smoke: mounted'), []);
   useEffect(() => console.warn(`smoke: width=${width}`), [width]);
@@ -32,6 +33,7 @@ export default function App() {
         <Text>Press</Text>
       </Pressable>
       <TextInput
+        accessibilityLabel="Name"
         value={text}
         onChangeText={(next) => {
           setText(next);
@@ -66,11 +68,26 @@ export default function App() {
         style={[box, { top: 200, padding: 8, backgroundColor: '#e5e7eb' }]}
       />
       <Pressable
+        accessibilityRole="button"
         onPress={() => setSelection({ start: 1, end: 3 })}
         style={[box, { top: 260, backgroundColor: '#2563eb' }]}
       >
         <Text>Select</Text>
       </Pressable>
+      <Pressable
+        role="checkbox"
+        aria-checked={agreed}
+        accessibilityLabel="Agree"
+        accessibilityHint="Accepts the terms"
+        onPress={() => {
+          setAgreed(!agreed);
+          console.warn(`smoke: agreed=${!agreed}`);
+        }}
+        style={[box, { top: 320, backgroundColor: '#e5e7eb' }]}
+      />
+      <View aria-hidden style={[box, { top: 370, height: 20 }]}>
+        <Text>Decoration</Text>
+      </View>
     </View>
   );
 }

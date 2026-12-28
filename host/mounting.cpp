@@ -134,6 +134,7 @@ void Mounting::encode(Batch &batch, Node &node) {
     batch.end(at);
   }
   if (node.kind == RN_KIND_INPUT) encodeInput(batch, node);
+  encodeAccessibility(batch, node);
 }
 
 void Mounting::encodeInput(Batch &batch, Node &node) {
