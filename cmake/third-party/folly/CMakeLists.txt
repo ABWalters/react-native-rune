@@ -58,6 +58,15 @@ if(WIN32)
     target_sources(folly_runtime PRIVATE folly/portability/${name}.cpp)
   endforeach()
   target_sources(folly_runtime PRIVATE folly/net/detail/SocketFileDescriptorMap.cpp)
+  # For the pthread stand-in above.
+  set(thread_source "${RNGTK_THIRD_PARTY_DIR}/boost_thread/libs/thread/src/win32")
+  add_library(boost_thread_windows STATIC
+    "${thread_source}/thread.cpp" "${thread_source}/tss_dll.cpp" "${thread_source}/tss_pe.cpp")
+  target_compile_definitions(boost_thread_windows
+    PUBLIC BOOST_THREAD_USE_LIB PRIVATE BOOST_THREAD_BUILD_LIB)
+  target_compile_options(boost_thread_windows PRIVATE -w -fexceptions -frtti)
+  target_link_libraries(boost_thread_windows PRIVATE boost)
+  target_link_libraries(folly_runtime PUBLIC boost_thread_windows)
   target_link_libraries(folly_runtime PUBLIC ws2_32)
   # Its Windows files warn, which React Native's -Werror would fail.
   target_compile_options(folly_runtime PRIVATE -w)
