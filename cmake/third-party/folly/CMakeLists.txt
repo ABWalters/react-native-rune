@@ -56,6 +56,7 @@ if(WIN32)
       SysMembarrier SysMman SysResource SysStat SysTime Time Unistd)
     target_sources(folly_runtime PRIVATE folly/portability/${name}.cpp)
   endforeach()
+  target_sources(folly_runtime PRIVATE folly/net/detail/SocketFileDescriptorMap.cpp)
   target_link_libraries(folly_runtime PUBLIC ws2_32)
   # Its Windows files warn, which React Native's -Werror would fail.
   target_compile_options(folly_runtime PRIVATE -w)
