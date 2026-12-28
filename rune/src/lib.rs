@@ -106,9 +106,6 @@ pub fn settle(s: &mut State, tx: &mut Tx) -> bool {
         autofocus.append(&mut scene.focus);
         autofocus
     });
-    if let Some(waker) = WAKER.lock().unwrap().clone() {
-        SCENE.with_borrow_mut(|scene| s.images.sync(scene, &waker));
-    }
     for (tag, on) in focus {
         if on {
             tx.focus(view::key(tag), false);
@@ -166,6 +163,10 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
                 json.len() as u32,
             )
         };
+    }
+    // After the callbacks above, which can change what an image shows.
+    if let Some(waker) = WAKER.lock().unwrap().clone() {
+        SCENE.with_borrow_mut(|scene| s.images.sync(scene, &waker));
     }
     let loaded = s.images.finished();
     let redraw = !loaded.is_empty();

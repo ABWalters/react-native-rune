@@ -167,9 +167,19 @@ void Mounting::encodeImage(Batch &batch, Node &node) {
   const auto &props = static_cast<const ImageProps &>(*node.view.props);
   auto at = batch.begin(RN_IMAGE);
   batch.words.push_back(node.view.tag);
-  batch.string(sourceOf(node.view).uri);
-  batch.words.push_back(static_cast<uint32_t>(props.resizeMode));
-  batch.words.push_back(props.tintColor ? argb(*props.tintColor) : 0);
+  auto uri = sourceOf(node.view).uri;
+  // The state's source has the screen's scale: the file's own is in the props.
+  float scale = 1;
+  for (const auto &source : props.sources) {
+    if (source.uri == uri && source.scale > 0) scale = source.scale;
+  }
+  const auto &insets = node.view.layoutMetrics.contentInsets;
+  batch.string(uri);
+  batch.words.insert(batch.words.end(),
+                     {static_cast<uint32_t>(props.resizeMode), props.tintColor ? 1u : 0u,
+                      props.tintColor ? argb(*props.tintColor) : 0u, units(scale),
+                      units(insets.left), units(insets.top), units(insets.right),
+                      units(insets.bottom)});
   batch.end(at);
 }
 

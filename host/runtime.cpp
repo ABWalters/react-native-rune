@@ -70,6 +70,18 @@ void logJavaScript(const std::string &message, unsigned int level) {
   if (level >= ReactNativeLogLevelWarning) fprintf(stderr, "js: %s\n", message.c_str());
 }
 
+// Characters that mean something else in a URL are encoded.
+std::string fileUrl(const std::string &path) {
+  std::string url = "file://";
+  for (char c : std::filesystem::absolute(path).generic_string()) {
+    if (c == '%') url += "%25";
+    else if (c == '#') url += "%23";
+    else if (c == '?') url += "%3F";
+    else url += c;
+  }
+  return url;
+}
+
 }  // namespace
 
 // What Fabric tells the platform, passed on to the drawing thread. Called on either thread.
@@ -175,7 +187,7 @@ void Runtime::start() {
   };
   TurboModuleProviders modules{
       [screen = screen_, dev,
-       script = "file://" + std::filesystem::absolute(bundle_).generic_string()](const std::string &name,
+       script = fileUrl(bundle_)](const std::string &name,
                               const std::shared_ptr<CallInvoker> &invoker)
           -> std::shared_ptr<TurboModule> {
         // ReactCxxPlatform's knows where the development server's bundle came from.

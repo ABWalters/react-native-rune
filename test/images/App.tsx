@@ -1,4 +1,5 @@
 // <Image> from each kind of source and in each resize mode, for test/smoke.py.
+import { useState } from 'react';
 import { Image, View, type ImageResizeMode } from 'react-native';
 
 const blue = require('./blue.png');
@@ -10,6 +11,7 @@ function Blue({ mode, tint }: { mode: ImageResizeMode; tint?: string }) {
 }
 
 export default function App() {
+  const [swapped, setSwapped] = useState(false);
   return (
     <View>
       <View style={{ flexDirection: 'row' }}>
@@ -33,6 +35,18 @@ export default function App() {
           source={{ uri: 'file:///nowhere.png' }}
           style={box}
           onError={() => console.warn('images: failed')}
+        />
+        <Image source={blue} style={[box, { padding: 20 }]} resizeMode="stretch" />
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        <Image source={{ uri: green, scale: 0.25 }} style={box} resizeMode="center" />
+        <Image
+          source={swapped ? blue : { uri: green }}
+          style={box}
+          onLoad={({ nativeEvent: { source } }) => {
+            console.warn(`images: swap ${source.width}x${source.height}`);
+            setSwapped(true);
+          }}
         />
       </View>
     </View>

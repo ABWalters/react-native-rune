@@ -35,7 +35,9 @@ enum {
                   * Native's name), label, hint and value. Replaces what was said before. */
   RN_ADDON = 13,   /* tag, then offset and length of the component's name and its props as JSON */
   RN_COMMAND = 14, /* tag, then offset and length of the command's name and its arguments as JSON */
-  RN_IMAGE = 15,   /* tag, offset and length of the source's URI, resize mode (RN_RESIZE_*), tint */
+  RN_IMAGE = 15,   /* tag, offset and length of the source's URI, resize mode (RN_RESIZE_*), 0 or 1
+                    * for a tint, the tint, the source's scale, then how far in from the box's left,
+                    * top, right and bottom the image is drawn */
 };
 
 enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3, RN_KIND_ADDON = 4, RN_KIND_IMAGE = 5 };

@@ -184,7 +184,12 @@ def images(env, run, start):
     shows("an inline image", 50, 150, (0, 255, 0))
     shows("a repeated image", 105, 105, blue)
     shows("its repeats", 195, 195, blue)
-    for line in ("images: started", "images: loaded 8x8", "images: ended", "images: failed"):
+    shows("an image inside padding", 350, 150, blue)
+    shows("the padding", 350, 110, white)
+    shows("a source's scale", 50, 250, (0, 255, 0))
+    shows("around the scaled source", 10, 250, white)
+    shows("a changed source", 150, 250, blue)
+    for line in ("images: swap 8x8", "images: swap 40x20", "images: started", "images: loaded 8x8", "images: ended", "images: failed"):
         said(line)
     print("ok images")
 

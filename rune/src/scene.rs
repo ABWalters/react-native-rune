@@ -129,7 +129,11 @@ pub struct Picture {
     pub uri: String,
     /// React Native's resize mode: cover, contain, stretch, center, repeat.
     pub mode: u32,
-    pub tint: u32,
+    pub tint: Option<u32>,
+    /// How many of its pixels make a point.
+    pub scale: f32,
+    /// Padding and border: left, top, right, bottom.
+    pub inset: [f32; 4],
 }
 
 #[derive(Default)]
@@ -235,9 +239,17 @@ impl Scene {
                 }
                 TEXT => self.node(a[0]).text = Some(text_block(&a[1..], blob)),
                 IMAGE => {
-                    let uri = string(blob, a[1], a[2]).to_owned();
-                    self.node(a[0]).image = Some(Picture { uri, mode: a[3], tint: a[4] });
-                    self.pictures_changed = true;
+                    let uri = string(blob, a[1], a[2]);
+                    let tint = (a[4] != 0).then_some(a[5]);
+                    let (mode, scale, inset) = (a[3], points(a[6]), four(&a[7..]));
+                    let node = self.node(a[0]);
+                    // An inline image's URI is the whole file: keep the one already held.
+                    let (held, changed) = match node.image.take() {
+                        Some(old) if old.uri == uri => (old.uri, false),
+                        _ => (uri.to_owned(), true),
+                    };
+                    node.image = Some(Picture { uri: held, mode, tint, scale, inset });
+                    self.pictures_changed |= changed;
                 }
                 ADDON => {
                     let props = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();

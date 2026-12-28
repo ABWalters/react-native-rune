@@ -26,13 +26,30 @@ fn visible(argb: u32) -> bool {
     argb >> 24 != 0
 }
 
+/// An image fills its box inside the padding and border.
+fn draw_image(element: El, picture: &Picture, image: &Image, b: &Boxed) -> El {
+    let [left, top, right, bottom] = picture.inset;
+    let (w, h) = ((b.w - left - right).max(0.0), (b.h - top - bottom).max(0.0));
+    if picture.inset == [0.0; 4] {
+        return paint(element, picture, image, w, h);
+    }
+    // Rune places children inside the border.
+    let mut inner = el().absolute(left - b.border[0], top - b.border[1]).size(w, h);
+    if b.radius[0] > 0.0 {
+        let inset = left.max(top).max(right).max(bottom);
+        inner = inner.radius((b.radius[0] - inset).max(0.0));
+    }
+    element.child(paint(inner, picture, image, w, h))
+}
+
 /// React Native's resize modes. Centre and repeat go by the image's own size.
-fn draw_image(element: El, picture: &Picture, image: &Image, w: f32, h: f32) -> El {
+fn paint(element: El, picture: &Picture, image: &Image, w: f32, h: f32) -> El {
     let tinted = |el: El| match picture.tint {
-        0 => el,
-        tint => el.pixels_tint(colour(tint)),
+        None => el,
+        Some(tint) => el.pixels_tint(colour(tint)),
     };
-    let own = image.size().map(|[w, h]| [w as f32, h as f32]);
+    let scale = picture.scale.max(1.0 / 64.0);
+    let own = image.size().map(|[w, h]| [w as f32 / scale, h as f32 / scale]);
     match (picture.mode, own) {
         (1, _) => tinted(element.pixels_fit(image.pixels(), SurfaceFit::Fit)),
         (2, _) => tinted(element.pixels_fit(image.pixels(), SurfaceFit::Stretch)),
@@ -327,7 +344,7 @@ fn node(
         element = element.children(label(text, b.w, b.h));
     }
     if let (Some(picture), Some(shown)) = (&node.image, s.images.shown.get(&tag)) {
-        element = draw_image(element, picture, &shown.image, b.w, b.h);
+        element = draw_image(element, picture, shown.visible(), b);
     }
     if let Some(addon) = &node.addon {
         let context = Context {
