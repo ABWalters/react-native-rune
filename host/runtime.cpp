@@ -81,11 +81,13 @@ class Runtime::Mounter : public IMountingManager {
     add<ScrollViewComponentDescriptor>();
     add<ScrollContentViewComponentDescriptor>();
     add<TextInputComponentDescriptor>();
-    for (const auto &name : addonNames) {
-      if (names_.insert(name).second) {
-        providers_->add(addonProvider(name));
+    // A refused name leaves the set, so mounting does not take that component for an add-on's.
+    for (auto it = addonNames.begin(); it != addonNames.end();) {
+      if (names_.insert(*it).second) {
+        providers_->add(addonProvider(*it++));
       } else {
-        fprintf(stderr, "add-on component %s: the name is taken\n", name.c_str());
+        fprintf(stderr, "add-on component %s: the name is taken\n", it->c_str());
+        it = addonNames.erase(it);
       }
     }
     // Asked for on every use of a name that is not registered; React draws an empty view.
