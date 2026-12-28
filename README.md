@@ -78,6 +78,19 @@ clicks and types, checks what React saw, and reads the screen as a screen reader
 On macOS and Windows, `python3 test/start.py` (`python` on Windows) checks that a built tree starts
 and reloads. It tries the Rune library, which opens a window, only in CI.
 
+## Measuring
+
+`bench/` runs the stress screens of [native-eval](https://github.com/ABWalters/native-eval) on this
+project, beside React Native GTK, react-native-gpui and Rune alone. Build the other stacks there.
+
+```sh
+export NATIVE_EVAL=<checkout of native-eval>
+for s in list diff busy; do bench/stack.sh build x $s; done
+bench/measure.py ours react-native gpui rune
+```
+
+It needs what `test/smoke.py` needs, and measures in a private headless `sway`.
+
 ## Licence
 
 [MIT](LICENSE). Third-party code is listed in [NOTICE](NOTICE). A program you ship from this also
