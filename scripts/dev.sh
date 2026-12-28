@@ -14,7 +14,8 @@ if curl -sf "$server" >/dev/null; then
   echo "port $port already has a server; set RNRUNE_METRO_PORT to another" >&2
   exit 1
 fi
-(cd "$stage" && RNRUNE_ROOT=$root RNRUNE_APP_DIR=$app exec node "$root/node_modules/react-native/cli.js" \
+# Metro stops watching files where CI is set.
+(cd "$stage" && unset CI && RNRUNE_ROOT=$root RNRUNE_APP_DIR=$app exec node "$root/node_modules/react-native/cli.js" \
   start --host localhost --port "$port" --no-interactive) &
 metro=$!
 app_pid=
