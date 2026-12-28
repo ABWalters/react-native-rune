@@ -28,6 +28,10 @@ target_link_libraries(rnhost PRIVATE ${RN_LIBRARIES} Threads::Threads ${CMAKE_DL
 target_compile_options(rnhost PRIVATE -Wall -Wno-unused-parameter -fexceptions -frtti)
 # Where the Hermes library is, which macOS does not find by itself.
 set_property(TARGET rnhost APPEND PROPERTY BUILD_RPATH "${CMAKE_BINARY_DIR}/hermes/lib")
+if(WIN32)  # Windows looks for DLLs next to the program.
+  add_custom_command(TARGET rnhost POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<TARGET_FILE:hermes-engine::hermesvm>" "$<TARGET_FILE_DIR:rnhost>")
+endif()
 
 add_library(rn_null SHARED null/null.cpp)
 set_target_properties(rn_null PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)

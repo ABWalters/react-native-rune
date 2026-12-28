@@ -230,6 +230,12 @@ else()
   set(hermes_enable_debugger OFF)
 endif()
 set(hermes_library "${hermes_binary_dir}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}hermesvm${CMAKE_SHARED_LIBRARY_SUFFIX}")
+# Windows links with the import library and loads the DLL, which is elsewhere.
+set(hermes_implib "")
+if(WIN32)
+  set(hermes_library "${hermes_binary_dir}/bin/hermesvm.dll")
+  set(hermes_implib "${hermes_binary_dir}/lib/hermesvm.lib")
+endif()
 ExternalProject_Add(hermes_build
   SOURCE_DIR "${hermes_source_dir}"
   BINARY_DIR "${hermes_binary_dir}"
@@ -246,13 +252,14 @@ ExternalProject_Add(hermes_build
     -DHERMES_ENABLE_DEBUGGER=${hermes_enable_debugger}
     -DHERMESVM_HEAP_HV_MODE=HEAP_HV_PREFER32
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target hermesvm hermesc
-  BUILD_BYPRODUCTS "${hermes_library}" "${hermes_binary_dir}/bin/hermesc"
+  BUILD_BYPRODUCTS "${hermes_library}" ${hermes_implib} "${hermes_binary_dir}/bin/hermesc"
   INSTALL_COMMAND ""
   USES_TERMINAL_BUILD ON)
 
 add_library(hermes-engine::hermesvm SHARED IMPORTED GLOBAL)
 set_target_properties(hermes-engine::hermesvm PROPERTIES
   IMPORTED_LOCATION "${hermes_library}"
+  IMPORTED_IMPLIB "${hermes_implib}"
   INTERFACE_INCLUDE_DIRECTORIES "${hermes_headers_dir}")
 add_dependencies(hermes-engine::hermesvm hermes_build)
 # What compiles an app's bundle to bytecode, built from the same source, so
