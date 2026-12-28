@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Does a built tree start? The host mounts the example and reloads it, first with the null
-library and then with the Rune library, which needs a desktop session to open its window in.
+library and then with the Rune library. The Rune library opens a window, so it runs only in CI
+(where CI is set), never on a developer's own desktop.
 
 Runs on every platform. On Linux, test/smoke.py checks far more, in a private compositor.
 """
@@ -42,6 +43,9 @@ def main():
     app = bundle("example/App.tsx")
     reloads(app, BUILD / f"native/{PREFIX}rn_null.{SUFFIX}")
     print("ok host", flush=True)
+    if not os.environ.get("CI"):
+        print("skipped Rune: it would open a window on your desktop")
+        return
     reloads(app, BUILD / f"rune/release/{PREFIX}rn_rune.{SUFFIX}", 2)
     print("ok Rune")
 

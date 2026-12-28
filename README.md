@@ -76,7 +76,7 @@ clicks and types, checks what React saw, and reads the screen as a screen reader
 `sway`, `grim`, `wtype`, `dbus`, `at-spi2-core` and the system Python's PyGObject.
 
 On macOS and Windows, `python3 test/start.py` (`python` on Windows) checks that a built tree starts
-and reloads with each drawing library.
+and reloads. It tries the Rune library, which opens a window, only in CI.
 
 ## Licence
 
