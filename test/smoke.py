@@ -15,24 +15,9 @@ from pathlib import Path
 
 from input_method import InputMethod
 from pointer import Pointer
+from start import BUILD, ROOT, bundle, reloads
 
-ROOT = Path(__file__).resolve().parent.parent
-BUILD = Path(os.environ.get("RNRUNE_BUILD", ROOT / "build")).resolve()
 RED = bytes((255, 0, 0))
-
-
-def bundle(entry):
-    out = BUILD / "bundles" / f"{Path(entry).parent.name}.hbc"
-    subprocess.run([ROOT / "scripts/bundle.sh", ROOT / entry, out], check=True)
-    return out
-
-
-def reloads(app):
-    """The host alone: mounts the example, then reloads it."""
-    env = {**os.environ, "RNRUNE_RELOADS": "20", "RNRUNE_READY": "Tasks"}
-    native = BUILD / "native"
-    subprocess.run([native / "rnhost", native / "librn_null.so", app], env=env, check=True,
-                   timeout=60)
 
 
 def wait_for(what, ready, log=None, seconds=30):
@@ -250,7 +235,7 @@ def window(app, run):
 
 
 def main():
-    reloads(bundle("example/App.tsx"))
+    reloads(bundle("example/App.tsx"), BUILD / "native/librn_null.so")
     print("ok reloads")
     app = bundle("test/app/App.tsx")
     with tempfile.TemporaryDirectory(prefix="rnrune-") as run:

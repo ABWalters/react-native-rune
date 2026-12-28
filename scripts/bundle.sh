@@ -7,10 +7,12 @@ source "$(dirname "$0")/env.sh"
 entry=$(realpath "${1:?usage: bundle.sh <App.tsx> [out.hbc]}")
 app=$(dirname "$entry")
 name=$(basename "$app")
-out=$(realpath -m "${2:-$build/bundles/$name.hbc}")
+out=${2:-$build/bundles/$name.hbc}
+mkdir -p "$(dirname "$out")"
+out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
 stage=$build/stage/$name
 rm -rf "$stage"
-mkdir -p "$stage" "$(dirname "$out")" "$build/tmp"
+mkdir -p "$stage" "$build/tmp"
 export TMPDIR=$build/tmp
 
 cp "$root/js/metro.config.js" "$stage/"
@@ -18,7 +20,7 @@ echo "module.exports = { presets: ['module:@react-native/babel-preset'] };" >"$s
 # React Native's CLI looks for these two in the project's package.json.
 cp "$root/package.json" "$stage/package.json"
 ln -s "$root/node_modules" "$stage/node_modules"
-relative=$(realpath --relative-to="$stage" "$entry")
+relative=$(node -p 'require("path").relative(process.argv[1], process.argv[2])' "$stage" "$entry")
 cat >"$stage/index.js" <<EOT
 import { AppRegistry } from 'react-native';
 import App from './$relative';

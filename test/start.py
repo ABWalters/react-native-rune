@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Does a built tree start? The host mounts the example and reloads it, first with the null
+library and then with the Rune library, which needs a desktop session to open its window in.
+
+Runs on every platform. On Linux, test/smoke.py checks far more, in a private compositor.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = Path(os.environ.get("RNRUNE_BUILD", ROOT / "build")).resolve()
+SUFFIX = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
+
+
+def bundle(entry):
+    out = BUILD / "bundles" / f"{Path(entry).parent.name}.hbc"
+    subprocess.run(["bash", "scripts/bundle.sh", entry, out.as_posix()], cwd=ROOT, check=True)
+    return out
+
+
+def reloads(app, library, times=20):
+    """Mounts the example, then reloads it."""
+    env = {**os.environ, "RNRUNE_RELOADS": str(times), "RNRUNE_READY": "Tasks",
+           "RNRUNE_FONTS": str(BUILD / "fonts")}
+    subprocess.run([BUILD / "native/rnhost", library, app], env=env, check=True, timeout=120)
+
+
+def main():
+    app = bundle("example/App.tsx")
+    reloads(app, BUILD / f"native/librn_null.{SUFFIX}")
+    print("ok host", flush=True)
+    reloads(app, BUILD / f"rune/release/{'' if SUFFIX == 'dll' else 'lib'}rn_rune.{SUFFIX}", 2)
+    print("ok Rune")
+
+
+if __name__ == "__main__":
+    main()
