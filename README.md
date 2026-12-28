@@ -50,17 +50,18 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
 - No images, animation, multiple windows, or hot reload.
 - No native modules, so no Expo modules and no libraries with their own native code.
+- No networking: `fetch` fails.
 - Span backgrounds are not drawn, and only one shadow layer is.
 
 ## How it is put together
 
 | Folder | What it does |
 | --- | --- |
-| `host/` | React Native, the event queue, the mounted view tree, scrolling, touch and text events |
+| `host/` | What `ReactCxxPlatform`, React Native's host layer, needs from a platform: components, modules, the mounted view tree, scrolling, touch and text events |
 | `rune/` | The drawing library: draws the tree with Rune and reports input |
 | `null/` | A drawing library that draws nothing, to test the host alone |
 | `js/` | The bundler configuration |
-| `cmake/` | Builds React Native's C++ core and Hermes |
+| `cmake/` | Builds React Native's C++ core, its C++ host layer and Hermes |
 
 The host and a drawing library talk through the small C interface in
 [`host/backend.h`](host/backend.h).

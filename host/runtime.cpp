@@ -1,14 +1,15 @@
-// Follows react-native-gtk's ReactHost (MIT, see NOTICE), without GTK.
+// Runs the app on ReactCxxPlatform's ReactHost. This is the platform's side of it: the components,
+// the modules and where mounting goes.
 #include "runtime.h"
 
-#include <ReactCommon/TurboModuleBinding.h>
-#include <cxxreact/JSBigString.h>
 #include <logger/react_native_log.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
+#include <react/http/IHttpClient.h>
+#include <react/http/IWebSocketClient.h>
+#include <react/logging/DefaultLogger.h>
 #include <react/renderer/animationbackend/AnimationChoreographer.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
-#include <react/renderer/componentregistry/native/NativeComponentRegistryBinding.h>
 #include <react/renderer/components/iostextinput/TextInputComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
@@ -16,19 +17,13 @@
 #include <react/renderer/components/text/RawTextComponentDescriptor.h>
 #include <react/renderer/components/text/TextComponentDescriptor.h>
 #include <react/renderer/components/view/ViewComponentDescriptor.h>
-#include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/scheduler/Scheduler.h>
-#include <react/renderer/scheduler/SchedulerDelegate.h>
-#include <react/renderer/scheduler/SurfaceManager.h>
-#include <react/renderer/textlayoutmanager/TextLayoutManager.h>
-#include <react/runtime/JSRuntimeBindings.h>
-#include <react/runtime/ReactInstance.h>
-#include <react/runtime/TimerManager.h>
-#include <react/runtime/hermes/HermesInstance.h>
+#include <react/renderer/uimanager/IMountingManager.h>
+#include <react/runtime/ReactHost.h>
 #include <react/utils/ContextContainer.h>
+#include <react/utils/RunLoopObserverManager.h>
 
-#include <fstream>
-#include <sstream>
+#include <future>
 
 namespace rnhost {
 
@@ -45,18 +40,6 @@ class Flags : public ReactNativeFeatureFlagsOverridesOSSStable {
   bool useNativeViewConfigsInBridgelessMode() override { return false; }
 };
 
-// Events reach JavaScript after the input that made them.
-class Beat : public EventBeat {
- public:
-  using EventBeat::EventBeat;
-  void request() const override {
-    EventBeat::request();
-    mainQueue.post([this, owner = ownerBox_] {
-      if (auto alive = owner->owner.lock()) induce();
-    });
-  }
-};
-
 // Animations are left out, so no frames are ever asked for.
 class Choreographer : public AnimationChoreographer {
  public:
@@ -64,44 +47,18 @@ class Choreographer : public AnimationChoreographer {
   void pause() override {}
 };
 
-// What the scheduler tells the platform. Called on either thread.
-class Delegate : public SchedulerDelegate {
+// Fetching is left out; requests fail.
+class NoHttpClient : public IHttpClient {
  public:
-  Delegate(Mounting &mounting) : mounting_(mounting) {}
-  // Set on the drawing thread; queued work then does nothing.
-  std::shared_ptr<bool> alive = std::make_shared<bool>(true);
-  Scheduler *scheduler = nullptr;
-
-  void schedulerShouldRenderTransactions(
-      const std::shared_ptr<const MountingCoordinator> &coordinator) override {
-    mainQueue.post([this, coordinator, alive = alive] {
-      if (!*alive) return;
-      if (auto transaction = coordinator->pullTransaction()) {
-        mounting_.apply(*transaction);
-        scheduler->reportMount(coordinator->getSurfaceId());
-      }
-    });
+  std::unique_ptr<http::IRequestToken> sendRequest(http::NetworkCallbacks &&callbacks,
+                                                   const std::string &, const std::string &,
+                                                   const http::Headers &, const http::Body &,
+                                                   uint32_t, std::optional<std::string>) override {
+    if (callbacks.onResponseComplete) {
+      callbacks.onResponseComplete("Networking is not supported yet", false);
+    }
+    return nullptr;
   }
-  void schedulerDidDispatchCommand(const ShadowView &view, const std::string &name,
-                                   const folly::dynamic &args) override {
-    mainQueue.post([this, tag = view.tag, name, args, alive = alive] {
-      if (*alive) mounting_.command(tag, name, args);
-    });
-  }
-  void schedulerDidFinishTransaction(
-      const std::shared_ptr<const MountingCoordinator> &) override {}
-  void schedulerShouldMergeReactRevision(SurfaceId) override {}
-  void schedulerDidRequestPreliminaryViewAllocation(const ShadowNode &) override {}
-  void schedulerDidSetIsJSResponder(const ShadowView &, bool, bool) override {}
-  void schedulerDidSendAccessibilityEvent(const ShadowView &, const std::string &) override {}
-  void schedulerShouldSynchronouslyUpdateViewOnUIThread(Tag, const folly::dynamic &) override {}
-  void schedulerDidUpdateShadowTree(const std::unordered_map<Tag, folly::dynamic> &) override {}
-  void schedulerDidCaptureViewSnapshot(Tag, SurfaceId) override {}
-  void schedulerDidSetViewSnapshot(Tag, Tag, SurfaceId) override {}
-  void schedulerDidClearPendingSnapshots() override {}
-
- private:
-  Mounting &mounting_;
 };
 
 void logJavaScript(const std::string &message, unsigned int level) {
@@ -110,13 +67,60 @@ void logJavaScript(const std::string &message, unsigned int level) {
 
 }  // namespace
 
-// Members go in reverse order: the scheduler before the runtime.
-struct Runtime::Instance {
-  std::shared_ptr<JsThread> jsThread;
-  std::unique_ptr<ReactInstance> react;
-  std::unique_ptr<Delegate> delegate;
-  std::unique_ptr<Scheduler> scheduler;
-  std::unique_ptr<SurfaceManager> surfaces;
+// What Fabric tells the platform, passed on to the drawing thread. Called on either thread.
+class Runtime::Mounter : public IMountingManager {
+ public:
+  explicit Mounter(Mounting &mounting) : mounting_(mounting) {
+    add<ViewComponentDescriptor>();
+    add<ParagraphComponentDescriptor>();
+    add<TextComponentDescriptor>();
+    add<RawTextComponentDescriptor>();
+    add<ScrollViewComponentDescriptor>();
+    add<ScrollContentViewComponentDescriptor>();
+    add<TextInputComponentDescriptor>();
+  }
+
+  // Cleared on the drawing thread; queued work then does nothing.
+  std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+
+  void executeMount(SurfaceId surface, MountingTransaction &&transaction) override {
+    auto shared = std::make_shared<MountingTransaction>(std::move(transaction));
+    mainQueue.post([this, surface, shared, alive = alive] {
+      if (!*alive) return;
+      mounting_.apply(*shared);
+      if (run_) run_([surface](Scheduler &scheduler) { scheduler.reportMount(surface); });
+    });
+  }
+  void dispatchCommand(const ShadowView &view, const std::string &name,
+                       const folly::dynamic &args) override {
+    mainQueue.post([this, tag = view.tag, name, args, alive = alive] {
+      if (*alive) mounting_.command(tag, name, args);
+    });
+  }
+  void setSchedulerTaskExecutor(SchedulerTaskExecutor &&run) noexcept override {
+    run_ = std::move(run);
+  }
+  ComponentRegistryFactory getComponentRegistryFactory() override {
+    return [providers = providers_](const EventDispatcher::Weak &dispatcher,
+                                    const std::shared_ptr<const ContextContainer> &context) {
+      return providers->createComponentDescriptorRegistry({dispatcher, context, nullptr});
+    };
+  }
+  bool hasComponent(const std::string &name) override { return names_.count(name) > 0; }
+
+ private:
+  template <typename Descriptor>
+  void add() {
+    auto provider = concreteComponentDescriptorProvider<Descriptor>();
+    names_.insert(provider.name);
+    providers_->add(provider);
+  }
+
+  Mounting &mounting_;
+  std::shared_ptr<ComponentDescriptorProviderRegistry> providers_ =
+      std::make_shared<ComponentDescriptorProviderRegistry>();
+  std::set<std::string> names_;
+  SchedulerTaskExecutor run_;
 };
 
 Runtime::Runtime(std::string bundle, Screen screen, Mounting &mounting)
@@ -130,104 +134,52 @@ Runtime::Runtime(std::string bundle, Screen screen, Mounting &mounting)
 
 Runtime::~Runtime() { stop(); }
 
-void Runtime::stop() {
-  if (!instance_) return;
-  *instance_->delegate->alive = false;
-  instance_->surfaces->stopAllSurfaces();
-  // Lets JavaScript finish unmounting before its thread stops.
-  instance_->jsThread->runOnQueueSync([] {});
-  instance_->jsThread->quitSynchronous();
-  // Drops what the old instance queued while it can still be named.
-  mainQueue.drain();
-  instance_->surfaces.reset();
-  instance_->scheduler.reset();
-  instance_->react.reset();
-  instance_.reset();
-  mounting_.clear();
-}
-
 void Runtime::start() {
-  std::ifstream file(bundle_, std::ios::binary);
-  std::stringstream script;
-  script << file.rdbuf();
-  if (!file) {
-    fprintf(stderr, "cannot read %s\n", bundle_.c_str());
-    exit(2);
-  }
+  mounter_ = std::make_shared<Mounter>(mounting_);
+  events_ = std::make_shared<RunLoopObserverManager>();
 
-  instance_ = std::make_unique<Instance>();
-  auto &instance = *instance_;
-  instance.jsThread = std::make_shared<JsThread>();
-  auto timers = std::make_unique<Timers>(instance.jsThread);
-  auto *timerRegistry = timers.get();
-  auto timerManager = std::make_shared<TimerManager>(std::move(timers));
-  timerRegistry->setManager(timerManager);
+  auto context = std::make_shared<const ContextContainer>();
+  context->insert(HttpClientFactoryKey,
+                  HttpClientFactory([] { return std::make_unique<NoHttpClient>(); }));
+  context->insert(WebSocketClientFactoryKey, getWebSocketClientFactory());
+
   auto onError = [](jsi::Runtime &, const JsErrorHandler::ProcessedError &error) {
     fprintf(stderr, "JavaScript error: %s\n", error.message.c_str());
     if (error.isFatal) _exit(3);
   };
-  instance.react = std::make_unique<ReactInstance>(
-      HermesInstance::createJSRuntime(nullptr, instance.jsThread, false), instance.jsThread,
-      timerManager, onError);
-  auto &react = *instance.react;
-  timerManager->setRuntimeExecutor(react.getBufferedRuntimeExecutor());
-
-  auto context = std::make_shared<const ContextContainer>();
-  context->insert(RuntimeSchedulerKey,
-                  std::weak_ptr<RuntimeScheduler>(react.getRuntimeScheduler()));
-
-  auto providers = std::make_shared<ComponentDescriptorProviderRegistry>();
-  providers->add(concreteComponentDescriptorProvider<ViewComponentDescriptor>());
-  providers->add(concreteComponentDescriptorProvider<ParagraphComponentDescriptor>());
-  providers->add(concreteComponentDescriptorProvider<TextComponentDescriptor>());
-  providers->add(concreteComponentDescriptorProvider<RawTextComponentDescriptor>());
-  providers->add(concreteComponentDescriptorProvider<ScrollViewComponentDescriptor>());
-  providers->add(concreteComponentDescriptorProvider<ScrollContentViewComponentDescriptor>());
-  providers->add(concreteComponentDescriptorProvider<TextInputComponentDescriptor>());
-
-  SchedulerToolbox toolbox;
-  toolbox.animationChoreographer = std::make_shared<Choreographer>();
-  toolbox.contextContainer = context;
-  toolbox.runtimeExecutor = react.getBufferedRuntimeExecutor();
-  toolbox.bridgelessBindingsExecutor = react.getUnbufferedRuntimeExecutor();
-  toolbox.componentRegistryFactory = [providers](const EventDispatcher::Weak &dispatcher,
-                                                 const std::shared_ptr<const ContextContainer>
-                                                     &container) {
-    return providers->createComponentDescriptorRegistry({dispatcher, container, nullptr});
-  };
-  toolbox.eventBeatFactory = [scheduler = react.getRuntimeScheduler()](
-                                 std::shared_ptr<EventBeat::OwnerBox> owner)
-      -> std::unique_ptr<EventBeat> {
-    return std::make_unique<Beat>(std::move(owner), *scheduler);
-  };
-  instance.delegate = std::make_unique<Delegate>(mounting_);
-  instance.scheduler =
-      std::make_unique<Scheduler>(toolbox, nullptr, instance.delegate.get());
-  instance.delegate->scheduler = instance.scheduler.get();
-  instance.surfaces = std::make_unique<SurfaceManager>(*instance.scheduler);
-
-  auto invoker = react.createJSCallInvoker();
-  react.initializeRuntime({}, [invoker, screen = screen_](jsi::Runtime &runtime) {
-    bindNativeLogger(runtime, logJavaScript);
-    bindHasComponentProvider(runtime, [](const std::string &name) {
-      return name == "View" || name == "Paragraph" || name == "Text" || name == "RawText" ||
-             name == "ScrollView" || name == "ScrollContentView" || name == "TextInput";
-    });
-    auto modules = std::make_shared<std::map<std::string, std::shared_ptr<TurboModule>>>();
-    TurboModuleBinding::install(
-        runtime,
-        [invoker, screen, modules](jsi::Runtime &,
-                                   const std::string &name) -> std::shared_ptr<TurboModule> {
-          auto &module = (*modules)[name];
-          if (!module) module = getModule(name, invoker, screen);
-          return module;
-        });
-  });
-
+  TurboModuleProviders modules{
+      [screen = screen_](const std::string &name, const std::shared_ptr<CallInvoker> &invoker) {
+        return getModule(name, invoker, screen);
+      }};
+  ReactInstanceConfig config;
+  config.appId = config.deviceName = "rnhost";
+  config.enableDevMode = config.enableInspector = false;
+  host_ = std::make_unique<ReactHost>(config, mounter_, events_, context, onError, logJavaScript,
+                                      nullptr, modules, nullptr, nullptr, nullptr,
+                                      std::make_shared<Choreographer>());
+  if (!host_->loadScript(bundle_, bundle_)) {
+    fprintf(stderr, "cannot read %s\n", bundle_.c_str());
+    _exit(2);
+  }
   mounting_.start(kSurface, screen_.width, screen_.height);
-  instance.surfaces->startSurface(kSurface, "main", folly::dynamic::object(), constraints(),
-                                  layoutContext());
-  react.loadScript(std::make_unique<JSBigStdString>(script.str()), "file:///main.jsbundle");
+  host_->startSurface(kSurface, "main", folly::dynamic::object(), constraints(), layoutContext());
+}
+
+void Runtime::stop() {
+  if (!host_) return;
+  *mounter_->alive = false;
+  host_->stopAllSurfaces();
+  // Lets JavaScript finish unmounting before its thread stops.
+  auto unmounted = std::make_shared<std::promise<void>>();
+  host_->runOnRuntimeScheduler([unmounted](jsi::Runtime &) { unmounted->set_value(); },
+                               SchedulerPriority::IdlePriority);
+  unmounted->get_future().wait();
+  host_.reset();
+  // Drops what the old instance queued while it can still be named.
+  mainQueue.drain();
+  mounter_.reset();
+  events_.reset();
+  mounting_.clear();
 }
 
 LayoutConstraints Runtime::constraints() const {
@@ -245,18 +197,16 @@ LayoutContext Runtime::layoutContext() const {
 
 void Runtime::resize(Screen screen) {
   screen_ = screen;
-  if (!instance_) return;
+  if (!host_) return;
   mounting_.resize(screen.width, screen.height);
   // On the JavaScript thread, so that it cannot collide with a commit of React's. When the two
   // collide, React Native's retry finds its new views already laid out and never sends their
   // onLayout, which leaves a FlatList at its first rows.
-  instance_->jsThread->runOnQueue([surfaces = instance_->surfaces.get(), want = constraints(),
-                                   context = layoutContext()] {
-    surfaces->constraintSurfaceLayout(kSurface, want, context);
+  host_->runOnRuntimeScheduler([host = host_.get(), want = constraints(),
+                                context = layoutContext()](jsi::Runtime &) {
+    host->setSurfaceConstraints(kSurface, want, context);
   });
-  instance_->react->callFunctionOnModule(
-      "RCTDeviceEventEmitter", "emit",
-      folly::dynamic::array("didUpdateDimensions", dimensions(screen)));
+  host_->emitDeviceEvent(folly::dynamic::array("didUpdateDimensions", dimensions(screen)));
 }
 
 void Runtime::reload() {
@@ -264,6 +214,9 @@ void Runtime::reload() {
   start();
 }
 
-void Runtime::flushEvents() { mainQueue.drain(); }
+void Runtime::flushEvents() {
+  mainQueue.drain();
+  if (events_) events_->onRender();
+}
 
 }  // namespace rnhost

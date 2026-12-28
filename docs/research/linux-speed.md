@@ -14,6 +14,8 @@ the values are not what a real display would show.
 
 ## Results
 
+Measured with a hand-written host layer in place of `ReactCxxPlatform`.
+
 10,000-row list:
 
 | | Ours | GTK | GPUI | Rune |
@@ -47,6 +49,8 @@ most 0.1% of a core for all four.
 ## Open
 
 - **Tap delay.** Every run of Ours was slower than the median of GTK and GPUI. Cause not yet found.
+- **Key delay since the move to `ReactCxxPlatform`.** Ten runs of each host taking turns put a key
+  press about 2 ms slower (28 against 27 ms); first rows and taps did not change. Cause not yet found.
 - **GPU memory.** The same as Rune without React Native, so it comes from Rune's drawing.
 - **Against Rune alone,** React Native costs 35 to 70 ms of startup, about 20 ms on a jump and 13 ms
   on a key press.

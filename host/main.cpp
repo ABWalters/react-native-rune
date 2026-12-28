@@ -5,6 +5,8 @@
 
 #include "library.h"
 
+#include <glog/logging.h>
+
 #include <cstring>
 
 namespace rnhost {
@@ -27,8 +29,10 @@ void checkReload(App &app) {
   app.runtime->reload();
 }
 
-// Every callback ends here: the queued work runs, which includes sending events.
-void settle() { mainQueue.drain(); }
+// Every callback ends here: the queued work runs, then events go to JavaScript.
+void settle(App &app) {
+  if (app.runtime) app.runtime->flushEvents();
+}
 
 void onResize(void *ctx, int32_t width, int32_t height, float scale) {
   auto &app = *static_cast<App *>(ctx);
@@ -41,12 +45,12 @@ void onResize(void *ctx, int32_t width, int32_t height, float scale) {
     app.screen = screen;
     app.runtime->resize(screen);
   }
-  settle();
+  settle(app);
 }
 
 void onWake(void *ctx) {
   auto &app = *static_cast<App *>(ctx);
-  settle();
+  settle(app);
   checkReload(app);
 }
 
@@ -55,42 +59,43 @@ float points(int32_t v) { return static_cast<float>(v) / RN_UNIT; }
 void onPointer(void *ctx, int32_t phase, int32_t tag, int32_t x, int32_t y) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.pointer(phase, tag, points(x), points(y));
-  settle();
+  settle(app);
 }
 void onWheel(void *ctx, int32_t x, int32_t y, int32_t dx, int32_t dy) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.wheel(points(x), points(y), points(dx), points(dy));
-  settle();
+  settle(app);
 }
 void onText(void *ctx, int32_t tag, const uint8_t *utf8, uint32_t len) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.text(tag, std::string(reinterpret_cast<const char *>(utf8), len));
-  settle();
+  settle(app);
 }
 void onFocus(void *ctx, int32_t tag, int32_t focused) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.focus(tag, focused != 0);
-  settle();
+  settle(app);
 }
 
 void onSubmit(void *ctx, int32_t tag) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.submit(tag);
-  settle();
+  settle(app);
 }
 void onKey(void *ctx, int32_t tag, const uint8_t *utf8, uint32_t len) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.key(tag, std::string(reinterpret_cast<const char *>(utf8), len));
-  settle();
+  settle(app);
 }
 void onSelection(void *ctx, int32_t tag, uint32_t start, uint32_t end) {
   auto &app = *static_cast<App *>(ctx);
   app.mounting.selection(tag, start, end);
-  settle();
+  settle(app);
 }
 int32_t onActivate(void *ctx, int32_t tag) {
-  bool handled = static_cast<App *>(ctx)->mounting.activate(tag);
-  settle();
+  auto &app = *static_cast<App *>(ctx);
+  bool handled = app.mounting.activate(tag);
+  settle(app);
   return handled;
 }
 void onClosed(void *) { backend.quit(); }
@@ -113,6 +118,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "usage: %s <librn_*.so> <bundle> [--size WxH] [--title T]\n", argv[0]);
     return 2;
   }
+  FLAGS_minloglevel = google::GLOG_ERROR;  // React Native logs its every step
   uint32_t width = 390, height = 844;
   std::string title = "rnhost";
   for (int i = 3; i + 1 < argc; i += 2) {

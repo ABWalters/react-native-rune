@@ -111,7 +111,7 @@ def screen_reader(env, run, seen, processes, click):
     print("ok tab")
 
 
-def window(app, run):
+def window(app, idle, run):
     """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
     env = {k: v for k, v in os.environ.items() if k not in private}
@@ -139,6 +139,13 @@ def window(app, run):
         start(["sway", "-c", config], headless, sway_log)
         wayland = wait_for("sway", lambda: list(run.glob("wayland-*[0-9]")), sway_log)
         env["WAYLAND_DISPLAY"] = wayland[0].name
+        idle_log = run / "idle.log"
+        start([ROOT / "scripts/run.sh", idle], env, idle_log)
+        # React Native's console.warn, as the host prints it.
+        wait_for("onLayout after a timer", lambda: "laid out 20" in idle_log.read_text(), idle_log)
+        print("ok onLayout while idle")
+        processes[-1].terminate()
+        processes[-1].wait(timeout=5)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)
         seen("smoke: mounted")
         wait_for("the red button", lambda: pixel(env, 200, 40) == RED, app_log)
@@ -239,7 +246,7 @@ def main():
     print("ok reloads")
     app = bundle("test/app/App.tsx")
     with tempfile.TemporaryDirectory(prefix="rnrune-") as run:
-        window(app, Path(run))
+        window(app, bundle("test/idle/App.tsx"), Path(run))
 
 
 if __name__ == "__main__":

@@ -104,6 +104,12 @@ rngtk_fetch_archive(boost
 rngtk_copy_if_different("${host_third_party}/boost/CMakeLists.txt"
   "${RNGTK_THIRD_PARTY_DIR}/boost/CMakeLists.txt")
 
+# Except on Windows, where folly stands in for pthreads with Boost.Thread, which has sources.
+if(WIN32)
+  rngtk_fetch_archive(boost "${RNGTK_THIRD_PARTY_DIR}/boost_thread"
+    PATTERNS boost_1_83_0/libs/thread/src)
+endif()
+
 # --- double-conversion ------------------------------------------------------
 
 rngtk_fetch_archive(double-conversion
