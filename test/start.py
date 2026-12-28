@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = Path(os.environ.get("RNRUNE_BUILD", ROOT / "build")).resolve()
 SUFFIX = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
+PREFIX = "" if sys.platform == "win32" else "lib"
 
 
 def bash():
@@ -39,9 +40,9 @@ def reloads(app, library, times=20):
 
 def main():
     app = bundle("example/App.tsx")
-    reloads(app, BUILD / f"native/librn_null.{SUFFIX}")
+    reloads(app, BUILD / f"native/{PREFIX}rn_null.{SUFFIX}")
     print("ok host", flush=True)
-    reloads(app, BUILD / f"rune/release/{'' if SUFFIX == 'dll' else 'lib'}rn_rune.{SUFFIX}", 2)
+    reloads(app, BUILD / f"rune/release/{PREFIX}rn_rune.{SUFFIX}", 2)
     print("ok Rune")
 
 

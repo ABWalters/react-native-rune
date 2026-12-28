@@ -41,4 +41,5 @@ if(WIN32)  # Windows looks for DLLs next to the program.
 endif()
 
 add_library(rn_null SHARED null/null.cpp)
+set_target_properties(rn_null PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)  # as elsewhere
 set_target_properties(rn_null PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
