@@ -7,9 +7,9 @@ esac
 root=$(absolute "$(dirname "${BASH_SOURCE[0]}")/..")
 mkdir -p "${RNRUNE_BUILD:-$root/build}"
 build=$(absolute "${RNRUNE_BUILD:-$root/build}")
-# What a shared library's file name ends in.
+# How a shared library's file name starts and ends.
 case $(uname -s) in
-  Darwin) dylib=dylib ;;
-  MINGW* | MSYS*) dylib=dll ;;
-  *) dylib=so ;;
+  Darwin) dylib=dylib libprefix=lib ;;
+  MINGW* | MSYS*) dylib=dll libprefix= ;;
+  *) dylib=so libprefix=lib ;;
 esac
