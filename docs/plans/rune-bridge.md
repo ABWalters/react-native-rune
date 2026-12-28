@@ -19,9 +19,9 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
 
 ## Next
 
-- [ ] 1. **Measure.** The long list, long diff and busy screens of
+- [x] 1. **Measure** ([results](../research/linux-speed.md)). The long list, long diff and busy screens of
   [native-eval](https://github.com/ABWalters/native-eval/blob/main/STRESS.md), plus startup, memory
-  and idle CPU, for this project, GTK and GPUI on one machine in one session.
+  and idle CPU, for this project, GTK and GPUI on one machine in one session. Open: tap delay is about 4 ms behind.
 - [ ] 2. **Host foundation.** Run on React Native's own C++ host layer (`ReactCxxPlatform`), as
   GTK does, in place of our hand-written one. It brings timers, reload, Metro with fast refresh and
   the module system. Add-on native components and modules get a public interface.
