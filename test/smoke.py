@@ -7,6 +7,8 @@ Needs sway, grim and wtype.
 """
 
 import os
+import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -111,6 +113,41 @@ def screen_reader(env, run, seen, processes, click):
     print("ok tab")
 
 
+def fast_refresh(env, run, start):
+    """Saved changes show in the app running from Metro: in place, or by reloading it."""
+    app = run / "dev-app/App.tsx"
+    app.parent.mkdir()
+    source = (ROOT / "test/dev/App.tsx").read_text()
+    app.write_text(source)
+    with socket.socket() as probe:
+        probe.bind(("localhost", 0))
+        port = str(probe.getsockname()[1])
+    log = run / "dev.log"
+    start([ROOT / "scripts/dev.sh", app, "--size", "400x400"],
+          {**env, "RNRUNE_METRO_PORT": port}, log)
+
+    def shows(version, colour):
+        pattern = rf"version={version} state=(\d+)"
+        found = wait_for(f"version {version}", lambda: re.search(pattern, log.read_text()), log,
+                         seconds=180)
+        wait_for(f"version {version} drawn", lambda: pixel(env, 200, 40) == colour, log)
+        return found[1]
+
+    first = shows(1, RED)
+    time.sleep(2)  # for Metro to be watching
+    edited = source.replace("version=1", "version=2").replace("#ff0000", "#00ff00")
+    app.write_text(edited)
+    if shows(2, bytes((0, 255, 0))) != first:
+        sys.exit("fast refresh lost the component's state")
+    print("ok fast refresh")
+    # A file that exports more than components cannot be refreshed in place.
+    app.write_text(edited.replace("version=2", "version=3").replace("#00ff00", "#0000ff")
+                   + "export const extra = 1;\n")
+    if shows(3, bytes((0, 0, 255))) == first:
+        sys.exit("the app was not reloaded")
+    print("ok full reload")
+
+
 def window(app, idle, run):
     """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
@@ -146,6 +183,9 @@ def window(app, idle, run):
         print("ok onLayout while idle")
         processes[-1].terminate()
         processes[-1].wait(timeout=5)
+        fast_refresh(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)
         seen("smoke: mounted")
         wait_for("the red button", lambda: pixel(env, 200, 40) == RED, app_log)

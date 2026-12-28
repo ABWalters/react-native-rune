@@ -32,7 +32,7 @@ include(ReactCxxPlatform)
 
 add_executable(rnhost
   host/main.cpp host/runtime.cpp host/mounting.cpp host/input.cpp host/accessibility.cpp host/text.cpp
-  host/modules.cpp host/events.cpp)
+  host/modules.cpp host/events.cpp host/http.cpp)
 target_link_libraries(rnhost PRIVATE ${RN_HOST_LIBRARIES} ${RN_LIBRARIES} Threads::Threads ${CMAKE_DL_LIBS}
   $<$<PLATFORM_ID:Linux>:atomic>)
 target_compile_options(rnhost PRIVATE -Wall -Wno-unused-parameter -fexceptions -frtti)

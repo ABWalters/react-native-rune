@@ -2,6 +2,8 @@
 // the modules and where mounting goes.
 #include "runtime.h"
 
+#include "http.h"
+
 #include <logger/react_native_log.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
@@ -123,8 +125,8 @@ class Runtime::Mounter : public IMountingManager {
   SchedulerTaskExecutor run_;
 };
 
-Runtime::Runtime(std::string bundle, Screen screen, Mounting &mounting)
-    : bundle_(std::move(bundle)), screen_(screen), mounting_(mounting) {
+Runtime::Runtime(std::string bundle, std::string metro, Screen screen, Mounting &mounting)
+    : bundle_(std::move(bundle)), metro_(std::move(metro)), screen_(screen), mounting_(mounting) {
   static bool flags = [] {
     ReactNativeFeatureFlags::override(std::make_unique<Flags>());
     return true;
@@ -139,8 +141,10 @@ void Runtime::start() {
   events_ = std::make_shared<RunLoopObserverManager>();
 
   auto context = std::make_shared<const ContextContainer>();
+  const bool dev = !metro_.empty();
   context->insert(HttpClientFactoryKey,
-                  HttpClientFactory([] { return std::make_unique<NoHttpClient>(); }));
+                  dev ? devHttpClientFactory()
+                      : HttpClientFactory([] { return std::make_unique<NoHttpClient>(); }));
   context->insert(WebSocketClientFactoryKey, getWebSocketClientFactory());
 
   auto onError = [](jsi::Runtime &, const JsErrorHandler::ProcessedError &error) {
@@ -148,12 +152,22 @@ void Runtime::start() {
     if (error.isFatal) _exit(3);
   };
   TurboModuleProviders modules{
-      [screen = screen_](const std::string &name, const std::shared_ptr<CallInvoker> &invoker) {
+      [screen = screen_, dev](const std::string &name,
+                              const std::shared_ptr<CallInvoker> &invoker)
+          -> std::shared_ptr<TurboModule> {
+        // ReactCxxPlatform's knows where the development server's bundle came from.
+        if (dev && name == "SourceCode") return nullptr;
         return getModule(name, invoker, screen);
       }};
   ReactInstanceConfig config;
   config.appId = config.deviceName = "rnhost";
-  config.enableDevMode = config.enableInspector = false;
+  config.enableDevMode = dev;
+  config.enableInspector = false;
+  if (dev) {
+    auto colon = metro_.rfind(':');
+    config.devServerHost = metro_.substr(0, colon);
+    if (colon != std::string::npos) config.devServerPort = std::stoul(metro_.substr(colon + 1));
+  }
   host_ = std::make_unique<ReactHost>(config, mounter_, events_, context, onError, logJavaScript,
                                       nullptr, modules, nullptr, nullptr, nullptr,
                                       std::make_shared<Choreographer>());

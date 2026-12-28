@@ -12,9 +12,14 @@
 
 #include "host.h"
 
+#include <mutex>
+
 namespace facebook::react {
 
 namespace {
+
+// A reload from the development server makes the new beat on a thread of its own.
+std::mutex observerMutex;
 
 class Beat : public EventBeat, public RunLoopObserver::Delegate {
  public:
@@ -46,12 +51,20 @@ std::unique_ptr<EventBeat> RunLoopObserverManager::createEventBeat(
     std::shared_ptr<EventBeat::OwnerBox> ownerBox, RuntimeScheduler &runtimeScheduler) {
   auto observer = std::make_shared<const PlatformRunLoopObserver>(
       RunLoopObserver::Activity::BeforeWaiting, ownerBox->owner);
-  observer_ = observer;
+  {
+    std::lock_guard lock(observerMutex);
+    observer_ = observer;
+  }
   return std::make_unique<Beat>(std::move(ownerBox), std::move(observer), runtimeScheduler);
 }
 
 void RunLoopObserverManager::onRender() const noexcept {
-  if (auto observer = observer_.lock()) observer->onRender();
+  std::shared_ptr<const PlatformRunLoopObserver> observer;
+  {
+    std::lock_guard lock(observerMutex);
+    observer = observer_.lock();
+  }
+  if (observer) observer->onRender();
 }
 
 }  // namespace facebook::react
