@@ -57,6 +57,8 @@ if(WIN32)
     target_sources(folly_runtime PRIVATE folly/portability/${name}.cpp)
   endforeach()
   target_link_libraries(folly_runtime PUBLIC ws2_32)
+  # Its Windows files warn, which React Native's -Werror would fail.
+  target_compile_options(folly_runtime PRIVATE -w)
 endif()
 target_compile_options(folly_runtime PUBLIC ${folly_flags})
 # folly picks up React Native's -Werror through fast_float, and uses
