@@ -4,15 +4,20 @@ Run a React Native app as a native desktop window, drawn by
 [Rune](https://github.com/anomalyco/rune), with no browser. It runs real React Native (Hermes,
 Fabric and Yoga) and uses Rune only to draw and to take input.
 
-**Status: early, Linux (Wayland) only.** Linux, macOS and Windows with the same interface is the
-goal; see [the plan](docs/plans/rune-bridge.md). Rune is pre-release, and this project pins one
-revision of it.
+**Status: early. Use it on Linux (Wayland).** On macOS and Windows it builds and starts, and
+nothing more is tested. The goal is the same interface on all three; see
+[the plan](docs/plans/rune-bridge.md). Rune is pre-release, and this project pins one revision of
+it.
 
 ## Try it
 
-You need Clang, CMake 3.25+, Node 22+, Rust (via rustup), ICU headers, `libxkbcommon` and
-`libwayland-client`. Ninja is used when installed. The first build downloads and compiles React
-Native's C++ core and Hermes.
+You need Clang, CMake 3.25+, Node 22+ and Rust (via rustup). Ninja is used when installed. The
+first build downloads and compiles React Native's C++ core and Hermes.
+
+- Linux: also ICU headers, `libxkbcommon` and `libwayland-client`.
+- macOS: the Xcode command line tools.
+- Windows: Visual Studio 2022 with its C++ tools and Clang, Ninja, and Git. Run the commands in Git
+  Bash started from an "x64 Native Tools" prompt.
 
 ```sh
 scripts/build.sh
@@ -37,7 +42,8 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 
 ## What does not work yet
 
-- macOS and Windows.
+- On macOS and Windows, only building, starting and reloading are tested. Nobody has looked at
+  the window there, or tried input or screen readers.
 - Screen readers are tested only with a stand-in on Linux, not with Orca. Custom
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
@@ -68,6 +74,9 @@ scripts/build.sh && python3 test/smoke.py
 It reloads the example with the null library, then opens a window in a private headless `sway`,
 clicks and types, checks what React saw, and reads the screen as a screen reader does. It needs
 `sway`, `grim`, `wtype`, `dbus`, `at-spi2-core` and the system Python's PyGObject.
+
+On macOS and Windows, `python3 test/start.py` (`python` on Windows) checks that a built tree starts
+and reloads. It tries the Rune library, which opens a window, only in CI.
 
 ## Licence
 

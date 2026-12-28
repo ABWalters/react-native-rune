@@ -142,8 +142,10 @@ rngtk_copy_if_different("${host_third_party}/folly/CMakeLists.txt"
 set(glog_dir "${RNGTK_THIRD_PARTY_DIR}/glog")
 rngtk_fetch_archive(glog
   "${glog_dir}/glog-0.3.5")
-rngtk_copy_if_different("${react_android_third_party}/glog/CMakeLists.txt"
-  "${glog_dir}/CMakeLists.txt")
+if(NOT WIN32)
+  rngtk_copy_if_different("${react_android_third_party}/glog/CMakeLists.txt"
+    "${glog_dir}/CMakeLists.txt")
+endif()
 rngtk_copy_if_different("${react_android_third_party}/glog/config.h"
   "${glog_dir}/config.h")
 # Fill in glog's public headers the way PrepareGlogTask does: each generated
@@ -175,10 +177,20 @@ foreach(header logging raw_logging stl_logging vlog_is_on)
     string(REPLACE "@${key}@" "${value}" content "${content}")
   endforeach()
   rngtk_write_if_different("${glog_dir}/${header}.h" "${content}")
-  rngtk_write_if_different("${glog_dir}/exported/glog/${header}.h" "${content}")
+  if(NOT WIN32)
+    rngtk_write_if_different("${glog_dir}/exported/glog/${header}.h" "${content}")
+  endif()
 endforeach()
 rngtk_copy_if_different("${glog_dir}/glog-0.3.5/src/glog/log_severity.h"
   "${glog_dir}/exported/glog/log_severity.h")
+
+if(WIN32)
+  rngtk_copy_if_different("${host_third_party}/glog/CMakeLists.txt" "${glog_dir}/CMakeLists.txt")
+  foreach(header logging log_severity raw_logging stl_logging vlog_is_on)
+    rngtk_copy_if_different("${glog_dir}/glog-0.3.5/src/windows/glog/${header}.h"
+      "${glog_dir}/exported/glog/${header}.h")
+  endforeach()
+endif()
 
 # The third-party CMake files above use these variables.
 set(REACT_THIRD_PARTY_NDK_DIR "${RNGTK_THIRD_PARTY_DIR}")
@@ -193,6 +205,9 @@ endforeach()
 # so their warnings do not fail React Native's code.
 set_target_properties(boost double-conversion fast_float fmt folly_runtime glog
   PROPERTIES SYSTEM TRUE)
+if(WIN32)
+  target_compile_options(fmt PRIVATE -Wno-unused-result)
+endif()
 
 # --- Hermes -------------------------------------------------------------------
 
@@ -230,6 +245,29 @@ else()
   set(hermes_enable_debugger OFF)
 endif()
 set(hermes_library "${hermes_binary_dir}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}hermesvm${CMAKE_SHARED_LIBRARY_SUFFIX}")
+# Windows links with the import library and loads the DLL, which is elsewhere.
+set(hermes_implib "")
+if(WIN32)
+  set(hermes_library "${hermes_binary_dir}/lib/hermesvm.dll")
+  set(hermes_implib "${hermes_binary_dir}/lib/hermesvm.lib")
+endif()
+# Hermes knows Windows through the compiler's MSVC-style driver only.
+set(hermes_c_compiler "${CMAKE_C_COMPILER}")
+set(hermes_cxx_compiler "${CMAKE_CXX_COMPILER}")
+set(hermes_windows_args "")
+if(WIN32)
+  set(hermes_c_compiler clang-cl)
+  set(hermes_cxx_compiler clang-cl)
+  # Without -w, Hermes turns a warning that clang-cl gives in its own headers into an error. React
+  # Native's JSI turns exceptions on for cl alone. And LLVM's linker, unlike Microsoft's, does not
+  # find the library Hermes names in /WHOLEARCHIVE: Microsoft's is next to its assembler.
+  find_program(ml64 ml64 REQUIRED)
+  cmake_path(GET ml64 PARENT_PATH msvc_tools)
+  set(hermes_windows_args
+    "-DCMAKE_LINKER=${msvc_tools}/link.exe"
+    "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG -w"
+    "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /EHsc -w")
+endif()
 ExternalProject_Add(hermes_build
   SOURCE_DIR "${hermes_source_dir}"
   BINARY_DIR "${hermes_binary_dir}"
@@ -237,29 +275,31 @@ ExternalProject_Add(hermes_build
     --log-level=ERROR
     -Wno-dev
     -DCMAKE_BUILD_TYPE=Release
-    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-    -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+    -DCMAKE_C_COMPILER=${hermes_c_compiler}
+    -DCMAKE_CXX_COMPILER=${hermes_cxx_compiler}
     # A compiler cache, such as ccache, set for this build.
     -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
     -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
     -DJSI_DIR=${REACT_COMMON_DIR}/jsi
     -DHERMES_ENABLE_DEBUGGER=${hermes_enable_debugger}
     -DHERMESVM_HEAP_HV_MODE=HEAP_HV_PREFER32
+    ${hermes_windows_args}
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target hermesvm hermesc
-  BUILD_BYPRODUCTS "${hermes_library}" "${hermes_binary_dir}/bin/hermesc"
+  BUILD_BYPRODUCTS "${hermes_library}" ${hermes_implib} "${hermes_binary_dir}/bin/hermesc${CMAKE_EXECUTABLE_SUFFIX}"
   INSTALL_COMMAND ""
   USES_TERMINAL_BUILD ON)
 
 add_library(hermes-engine::hermesvm SHARED IMPORTED GLOBAL)
 set_target_properties(hermes-engine::hermesvm PROPERTIES
   IMPORTED_LOCATION "${hermes_library}"
+  IMPORTED_IMPLIB "${hermes_implib}"
   INTERFACE_INCLUDE_DIRECTORIES "${hermes_headers_dir}")
 add_dependencies(hermes-engine::hermesvm hermes_build)
 # What compiles an app's bundle to bytecode, built from the same source, so
 # it gives the bytecode that this Hermes runs.
 add_executable(hermes-engine::hermesc IMPORTED GLOBAL)
 set_target_properties(hermes-engine::hermesc PROPERTIES
-  IMPORTED_LOCATION "${hermes_binary_dir}/bin/hermesc")
+  IMPORTED_LOCATION "${hermes_binary_dir}/bin/hermesc${CMAKE_EXECUTABLE_SUFFIX}")
 add_dependencies(hermes-engine::hermesc hermes_build)
 
 # --- Codegen ------------------------------------------------------------------

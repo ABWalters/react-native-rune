@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -53,3 +54,77 @@ jobs:
       - run: python3 test/smoke.py
         env:
           WLR_RENDERER: pixman
+
+  macos:
+    # Slow, so not on pull requests. `gh workflow run CI --ref <branch>` tries a branch.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: System packages
+        run: brew install ccache ninja
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .ccache
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/rune
+          key: macos-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            macos-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-
+            macos-
+      # Rune first: it is quick, and says early whether it builds here.
+      - run: cargo build --release --locked --manifest-path rune/Cargo.toml
+        env:
+          CARGO_TARGET_DIR: build/rune
+      - run: scripts/build.sh
+      - run: python3 test/start.py
+
+  windows:
+    # Slow, so not on pull requests. `gh workflow run CI --ref <branch>` tries a branch.
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/rune
+          key: windows-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-${{ github.sha }}
+          restore-keys: windows-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-
+      # Rune first: it is quick, and says early whether it builds here.
+      - run: cargo build --release --locked --manifest-path rune/Cargo.toml
+        env:
+          CARGO_TARGET_DIR: build/rune
+      # What a Visual Studio prompt has: Hermes needs Microsoft's assembler and linker.
+      - name: Visual Studio environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" |
+            Where-Object { $_ -match '^(Path|INCLUDE|LIB|LIBPATH)=' } | Add-Content $env:GITHUB_ENV
+      - run: scripts/build.sh
+      - run: python test/start.py

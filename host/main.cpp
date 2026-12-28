@@ -3,8 +3,7 @@
 // RNRUNE_READY, then quits, with status 1 if it did not get that far.
 #include "runtime.h"
 
-#include <dlfcn.h>
-#include <unistd.h>
+#include "library.h"
 
 #include <cstring>
 
@@ -98,7 +97,7 @@ void onClosed(void *) { backend.quit(); }
 
 template <typename T>
 void load(void *library, T &target, const char *name) {
-  target = reinterpret_cast<T>(dlsym(library, name));
+  target = reinterpret_cast<T>(librarySymbol(library, name));
   if (!target) {
     fprintf(stderr, "missing %s\n", name);
     exit(2);
@@ -120,11 +119,8 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[i], "--size")) sscanf(argv[i + 1], "%ux%u", &width, &height);
     if (!strcmp(argv[i], "--title")) title = argv[i + 1];
   }
-  void *library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
-  if (!library) {
-    fprintf(stderr, "%s\n", dlerror());
-    return 2;
-  }
+  void *library = openLibrary(argv[1]);
+  if (!library) return 2;
   load(library, backend.run, "rn_backend_run");
   load(library, backend.wake, "rn_backend_wake");
   load(library, backend.apply, "rn_backend_apply");
