@@ -258,10 +258,11 @@ set(hermes_windows_args "")
 if(WIN32)
   set(hermes_c_compiler clang-cl)
   set(hermes_cxx_compiler clang-cl)
-  # Without -w, Hermes turns a warning that clang-cl gives in its own headers into an error.
+  # Without -w, Hermes turns a warning that clang-cl gives in its own headers into an error. React
+  # Native's JSI turns exceptions on for cl alone.
   set(hermes_windows_args
     "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG -w"
-    "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG -w")
+    "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /EHsc -w")
 endif()
 ExternalProject_Add(hermes_build
   SOURCE_DIR "${hermes_source_dir}"
