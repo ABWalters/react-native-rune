@@ -26,10 +26,20 @@ add_library(nlohmann_json INTERFACE)
 target_include_directories(nlohmann_json SYSTEM INTERFACE
   "${RNGTK_THIRD_PARTY_DIR}/nlohmann_json/include")
 
-find_package(OpenSSL REQUIRED)
+# The development server client hashes its device's name with SHA-256, the one thing it asks of
+# OpenSSL: cmake/openssl/ has that, so building needs no OpenSSL.
+add_library(rn_sha256 INTERFACE)
+target_include_directories(rn_sha256 INTERFACE "${CMAKE_CURRENT_LIST_DIR}/openssl")
+add_library(OpenSSL::Crypto ALIAS rn_sha256)
+
+# react/utils is headers only here: host/events.cpp takes the place of its one source file.
+add_library(react_cxx_platform_react_utils INTERFACE)
+target_include_directories(react_cxx_platform_react_utils INTERFACE "${REACT_CXX_PLATFORM_DIR}")
+target_link_libraries(react_cxx_platform_react_utils INTERFACE
+  react_debug react_renderer_core react_utils)
 
 set(RN_HOST_LIBRARIES)
-foreach(module coremodules devsupport http io logging renderer/scheduler runtime threading utils
+foreach(module coremodules devsupport http io logging renderer/scheduler runtime threading
     nativemodule renderer/uimanager)
   add_subdirectory("${REACT_CXX_PLATFORM_DIR}/react/${module}" "ReactCxxPlatform/${module}")
   string(REPLACE "/" "_" name "react_cxx_platform_react_${module}")

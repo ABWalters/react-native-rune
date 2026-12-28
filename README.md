@@ -14,7 +14,7 @@ it.
 You need Clang, CMake 3.25+, Node 22+ and Rust (via rustup). Ninja is used when installed. The
 first build downloads and compiles React Native's C++ core and Hermes.
 
-- Linux: also ICU and OpenSSL headers, `libxkbcommon` and `libwayland-client`.
+- Linux: also ICU headers, `libxkbcommon` and `libwayland-client`.
 - macOS: the Xcode command line tools.
 - Windows: Visual Studio 2022 with its C++ tools and Clang, Ninja, and Git. Run the commands in Git
   Bash started from an "x64 Native Tools" prompt.
