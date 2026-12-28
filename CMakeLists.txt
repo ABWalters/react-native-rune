@@ -13,8 +13,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 add_compile_options("SHELL:$<$<COMPILE_LANGUAGE:CXX>:-include cstdint>")
 
-if(WIN32)  # windows.h without its min and max macros, and the C library without its warnings.
-  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+if(WIN32)
+  # windows.h without its min and max macros, the C library without its warnings and with M_PI, and
+  # the macro React Native's Windows files look for.
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES
+    _WINDOWS)
 endif()
 
 set(REACT_NATIVE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/react-native")
@@ -34,7 +37,7 @@ target_compile_options(rnhost PRIVATE -Wall -Wno-unused-parameter -fexceptions -
 set_property(TARGET rnhost APPEND PROPERTY BUILD_RPATH "${CMAKE_BINARY_DIR}/hermes/lib")
 if(WIN32)  # Windows looks for DLLs next to the program.
   add_custom_command(TARGET rnhost POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "$<TARGET_FILE:hermes-engine::hermesvm>" "$<TARGET_FILE_DIR:rnhost>")
+    $<TARGET_RUNTIME_DLLS:rnhost> "$<TARGET_FILE_DIR:rnhost>" COMMAND_EXPAND_LISTS)
 endif()
 
 add_library(rn_null SHARED null/null.cpp)

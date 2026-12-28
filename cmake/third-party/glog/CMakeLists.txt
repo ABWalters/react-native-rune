@@ -17,4 +17,6 @@ target_include_directories(glog PRIVATE ${src}/windows)
 target_include_directories(glog PUBLIC exported)
 # A static library, and no ERROR macro, which windows.h has already.
 target_compile_definitions(glog PUBLIC GOOGLE_GLOG_DLL_DECL= GLOG_NO_ABBREVIATED_SEVERITIES)
+# Windows has snprintf of its own.
+target_compile_definitions(glog PRIVATE HAVE_SNPRINTF)
 target_compile_options(glog PRIVATE -w)

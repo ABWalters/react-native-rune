@@ -98,6 +98,13 @@ foreach(module IN LISTS react_common_modules)
   add_subdirectory("${REACT_COMMON_DIR}/${module}" "ReactCommon/${module}")
 endforeach()
 
+if(WIN32)
+  # JSI's Unix file, and a DLL that exports nothing unless told to.
+  get_target_property(jsi_sources jsi SOURCES)
+  list(FILTER jsi_sources EXCLUDE REGEX "jsilib-posix")
+  set_target_properties(jsi PROPERTIES SOURCES "${jsi_sources}" WINDOWS_EXPORT_ALL_SYMBOLS ON)
+endif()
+
 # Libraries that depend on Yoga through its JNI name.
 add_library(yoga ALIAS yogacore)
 

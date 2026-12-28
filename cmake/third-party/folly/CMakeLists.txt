@@ -9,10 +9,12 @@ project(folly LANGUAGES CXX)
 set(folly_flags
   # No generated folly-config.h: these flags configure it instead.
   -DFOLLY_NO_CONFIG=1
-  -DFOLLY_HAVE_CLOCK_GETTIME=1
-  -DFOLLY_HAVE_PTHREAD=1
   -DFOLLY_MOBILE=0
   -DFOLLY_CFG_NO_COROUTINES=1)
+# Windows has neither: folly's own stand-ins, added below, provide them.
+if(NOT WIN32)
+  list(APPEND folly_flags -DFOLLY_HAVE_CLOCK_GETTIME=1 -DFOLLY_HAVE_PTHREAD=1)
+endif()
 
 add_library(folly_runtime STATIC
   folly/Conv.cpp
@@ -49,6 +51,13 @@ add_library(folly_runtime STATIC
   folly/system/AtFork.cpp
   folly/system/ThreadId.cpp
   folly/system/ThreadName.cpp)
+if(WIN32)
+  foreach(name Builtins Dirent Fcntl Libgen Malloc PThread Sched Sockets Stdio Stdlib String SysFile
+      SysMembarrier SysMman SysResource SysStat SysTime Time Unistd)
+    target_sources(folly_runtime PRIVATE folly/portability/${name}.cpp)
+  endforeach()
+  target_link_libraries(folly_runtime PUBLIC ws2_32)
+endif()
 target_compile_options(folly_runtime PUBLIC ${folly_flags})
 # folly picks up React Native's -Werror through fast_float, and uses
 # std::unexpected_handler, which libstdc++ 16 deprecates.

@@ -251,6 +251,13 @@ if(WIN32)
   set(hermes_library "${hermes_binary_dir}/bin/hermesvm.dll")
   set(hermes_implib "${hermes_binary_dir}/lib/hermesvm.lib")
 endif()
+# Hermes knows Windows through the compiler's MSVC-style driver only.
+set(hermes_c_compiler "${CMAKE_C_COMPILER}")
+set(hermes_cxx_compiler "${CMAKE_CXX_COMPILER}")
+if(WIN32)
+  set(hermes_c_compiler clang-cl)
+  set(hermes_cxx_compiler clang-cl)
+endif()
 ExternalProject_Add(hermes_build
   SOURCE_DIR "${hermes_source_dir}"
   BINARY_DIR "${hermes_binary_dir}"
@@ -258,8 +265,8 @@ ExternalProject_Add(hermes_build
     --log-level=ERROR
     -Wno-dev
     -DCMAKE_BUILD_TYPE=Release
-    -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
-    -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+    -DCMAKE_C_COMPILER=${hermes_c_compiler}
+    -DCMAKE_CXX_COMPILER=${hermes_cxx_compiler}
     # A compiler cache, such as ccache, set for this build.
     -DCMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}
     -DCMAKE_CXX_COMPILER_LAUNCHER=${CMAKE_CXX_COMPILER_LAUNCHER}
