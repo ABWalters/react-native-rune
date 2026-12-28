@@ -254,9 +254,14 @@ endif()
 # Hermes knows Windows through the compiler's MSVC-style driver only.
 set(hermes_c_compiler "${CMAKE_C_COMPILER}")
 set(hermes_cxx_compiler "${CMAKE_CXX_COMPILER}")
+set(hermes_windows_args "")
 if(WIN32)
   set(hermes_c_compiler clang-cl)
   set(hermes_cxx_compiler clang-cl)
+  # Without -w, Hermes turns a warning that clang-cl gives in its own headers into an error.
+  set(hermes_windows_args
+    "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG -w"
+    "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG -w")
 endif()
 ExternalProject_Add(hermes_build
   SOURCE_DIR "${hermes_source_dir}"
@@ -273,6 +278,7 @@ ExternalProject_Add(hermes_build
     -DJSI_DIR=${REACT_COMMON_DIR}/jsi
     -DHERMES_ENABLE_DEBUGGER=${hermes_enable_debugger}
     -DHERMESVM_HEAP_HV_MODE=HEAP_HV_PREFER32
+    ${hermes_windows_args}
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target hermesvm hermesc
   BUILD_BYPRODUCTS "${hermes_library}" ${hermes_implib} "${hermes_binary_dir}/bin/hermesc"
   INSTALL_COMMAND ""
