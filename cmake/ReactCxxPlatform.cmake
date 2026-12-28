@@ -38,6 +38,9 @@ target_include_directories(react_cxx_platform_react_utils INTERFACE "${REACT_CXX
 target_link_libraries(react_cxx_platform_react_utils INTERFACE
   react_debug react_renderer_core react_utils)
 
+# Boost is headers only here. On Windows its headers would otherwise ask the linker for libraries.
+add_compile_definitions(BOOST_ALL_NO_LIB)
+
 set(RN_HOST_LIBRARIES)
 foreach(module coremodules devsupport http io logging renderer/scheduler runtime threading
     nativemodule renderer/uimanager)
