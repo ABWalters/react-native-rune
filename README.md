@@ -31,13 +31,17 @@ Everything is built into `./build`, or `$RNRUNE_BUILD`.
 `View`, `Text`, `Pressable`, `ScrollView`, `FlatList`, plain `TextInput` (controlled value,
 `maxLength`, focus and blur, multi-line, `secureTextEntry`, `editable`, `autoFocus`,
 `onSubmitEditing`, `onKeyPress`, `selection` and `onSelectionChange`), dead keys, Wayland input
-methods (as for Chinese or Japanese), and copying to the
+methods (as for Chinese or Japanese), screen reader labels, hints, roles, states, hidden content
+and activation, and copying to the
 clipboard with React Native's `Clipboard.setString`. The JavaScript is React Native's iOS flavour.
 
 ## What does not work yet
 
 - macOS and Windows.
-- Screen readers are unverified, and React accessibility props are not passed on.
+- Screen readers are tested only with a stand-in on Linux, not with Orca. Custom
+  `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
+  are not passed on, and live regions are untested.
+- `Pressable` cannot be reached or pressed with the keyboard.
 - No images, animation, multiple windows, or hot reload.
 - No native modules, so no Expo modules and no libraries with their own native code.
 - Span backgrounds are not drawn, and only one shadow layer is.
@@ -62,7 +66,8 @@ scripts/build.sh && python3 test/smoke.py
 ```
 
 It reloads the example with the null library, then opens a window in a private headless `sway`,
-clicks and types, and checks what React saw. It needs `sway`, `grim` and `wtype`.
+clicks and types, checks what React saw, and reads the screen as a screen reader does. It needs
+`sway`, `grim`, `wtype`, `dbus`, `at-spi2-core` and the system Python's PyGObject.
 
 ## Licence
 

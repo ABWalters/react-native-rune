@@ -11,7 +11,7 @@ Linux only.
 ## Phases
 
 - [x] 1. Own project: bring over the host and the Rune backend, with a build, checks and notices.
-- [ ] 2. Text input: password masking, the remaining `TextInput` behaviour, input methods, dead
+- [x] 2. Text input: password masking, the remaining `TextInput` behaviour, input methods, dead
   keys and screen readers. This is the biggest risk, so prove it first.
 - [ ] 3. Early proof that the host and Rune build and start on macOS and Windows.
 - [ ] 4. Images, animation, multiple windows and common libraries (Reanimated, Gesture Handler,

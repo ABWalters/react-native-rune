@@ -31,9 +31,27 @@ enum {
   RN_ROOT = 9,   /* tag: the node that fills the window */
   RN_FOCUS = 10, /* tag, 0 or 1 */
   RN_CLEAR = 11, /* forget every node */
+  RN_A11Y = 12,  /* tag, flags (RN_A11Y_*), then offset and length of each of role (React
+                  * Native's name), label, hint and value. Replaces what was said before. */
 };
 
 enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3 };
+
+enum {
+  RN_A11Y_HIDDEN = 1,     /* leave the node and its children out */
+  RN_A11Y_ACCESSIBLE = 2, /* one element, which a screen reader can activate */
+  RN_A11Y_DISABLED = 4,
+  RN_A11Y_BUSY = 8,
+  RN_A11Y_SELECTED = 16,
+  RN_A11Y_UNSELECTED = 32,
+  RN_A11Y_EXPANDED = 64,
+  RN_A11Y_COLLAPSED = 128,
+  RN_A11Y_CHECKED = 256,
+  RN_A11Y_UNCHECKED = 512,
+  RN_A11Y_MIXED = 1024,
+  RN_A11Y_POLITE = 2048, /* announce changes */
+  RN_A11Y_ASSERTIVE = 4096,
+};
 
 /* RN_NODE: x, y (relative to the parent), width, height, flags, background, opacity (0..1000),
  * radius top-left, top-right, bottom-right, bottom-left, border width left, top, right, bottom,
@@ -84,6 +102,9 @@ typedef struct rn_callbacks {
   void (*closed)(void *ctx);
   /* Enter in a field whose flags have RN_INPUT_SUBMITS. */
   void (*submit)(void *ctx, int32_t tag);
+  /* A screen reader activates a node. Returns 0 if React has no handler for that, and the library
+   * then taps the node. */
+  int32_t (*activate)(void *ctx, int32_t tag);
   /* A key pressed in a field, before it acts: "Enter", "Backspace" or the text it types. */
   void (*key)(void *ctx, int32_t tag, const uint8_t *utf8, uint32_t len);
   /* A field's caret or selection moved. start <= end, byte offsets into its text. */

@@ -8,6 +8,7 @@ use rune::{
     text_input,
 };
 
+use crate::a11y;
 use crate::scene::*;
 use crate::{MONO, SANS, State, callbacks, edited, settle, watch_selection};
 
@@ -118,7 +119,7 @@ fn label(text: &Text, w: f32, h: f32) -> Option<El> {
     Some(label)
 }
 
-fn field(tag: i32, input: &Input, s: &State, w: f32, h: f32) -> Option<El> {
+fn field(tag: i32, input: &Input, access: &Access, s: &State, w: f32, h: f32) -> Option<El> {
     let state = s.fields.get(&tag)?;
     watch_selection(tag, state);
     let edit = &state.edit;
@@ -167,6 +168,7 @@ fn field(tag: i32, input: &Input, s: &State, w: f32, h: f32) -> Option<El> {
     } else {
         field.single_line().align_y(Align::Center)
     };
+    field = a11y::field(field, access);
     if input.submits {
         let blurs = input.blurs;
         field = field.on_submit(move |s: &mut State, tx: &mut Tx| {
@@ -206,7 +208,13 @@ struct Parent {
     view: Option<[f32; 4]>,
 }
 
-fn node(scene: &Scene, s: &State, tag: i32, parent: Parent) -> Option<El> {
+fn node(
+    scene: &Scene,
+    s: &State,
+    tag: i32,
+    parent: Parent,
+    targets: &mut a11y::Targets,
+) -> Option<El> {
     let node = scene.nodes.get(&tag)?;
     let b = &node.boxed;
     if b.flags & HIDDEN != 0 {
@@ -297,7 +305,14 @@ fn node(scene: &Scene, s: &State, tag: i32, parent: Parent) -> Option<El> {
         element = element.children(label(text, b.w, b.h));
     }
     if let Some(input) = &node.input {
-        element = element.children(field(tag, input, s, b.w, b.h));
+        element = element.children(field(tag, input, &node.access, s, b.w, b.h));
+    } else {
+        let (described, activatable) = a11y::element(element, scene, node);
+        element = described;
+        if activatable {
+            let centre = [(at.x + b.w / 2.0) * UNIT, (at.y + b.h / 2.0) * UNIT];
+            targets.insert(key(tag).to_string(), (tag, centre));
+        }
     }
     let below = Parent {
         at: [at.x, at.y],
@@ -311,7 +326,7 @@ fn node(scene: &Scene, s: &State, tag: i32, parent: Parent) -> Option<El> {
     };
     let box_only = b.flags & POINTER_BOX_ONLY != 0;
     for child in &node.children {
-        if let Some(mut child) = self::node(scene, s, *child, below) {
+        if let Some(mut child) = self::node(scene, s, *child, below, targets) {
             if box_only {
                 child = child.inert();
             }
@@ -322,8 +337,10 @@ fn node(scene: &Scene, s: &State, tag: i32, parent: Parent) -> Option<El> {
 }
 
 pub fn build(scene: &Scene, s: &State) -> El {
-    let root = node(scene, s, scene.root, Parent::default());
-    el().w_full()
+    let mut targets = a11y::Targets::new();
+    let root = node(scene, s, scene.root, Parent::default(), &mut targets);
+    let window = el()
+        .w_full()
         .h_full()
         .on_layout_tx(|s: &mut State, [_, _, w, h]: [f32; 4], tx: &mut Tx| {
             let cb = callbacks();
@@ -340,5 +357,6 @@ pub fn build(scene: &Scene, s: &State) -> El {
             settle(s, tx);
             true
         })
-        .children(root)
+        .children(root);
+    a11y::activation(window, targets)
 }

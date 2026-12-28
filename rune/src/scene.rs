@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 pub const UNIT: f32 = 64.0;
+pub const KIND_TEXT: u32 = 1;
 pub const KIND_SCROLL: u32 = 2;
 
 const CREATE: u32 = 1;
@@ -16,6 +17,7 @@ const SCROLL: u32 = 8;
 const ROOT: u32 = 9;
 const FOCUS: u32 = 10;
 const CLEAR: u32 = 11;
+const A11Y: u32 = 12;
 
 pub const CLIP: u32 = 1;
 pub const POINTER_NONE: u32 = 2;
@@ -99,8 +101,19 @@ pub struct Input {
     pub select_serial: u32,
 }
 
+/// What a node tells a screen reader, see `RN_A11Y`.
+#[derive(Clone, Default)]
+pub struct Access {
+    pub flags: u32,
+    pub role: String,
+    pub label: String,
+    pub hint: String,
+    pub value: String,
+}
+
 #[derive(Default)]
 pub struct Node {
+    pub access: Access,
     pub kind: u32,
     pub children: Vec<i32>,
     pub boxed: Boxed,
@@ -195,6 +208,16 @@ impl Scene {
                     }
                 }
                 TEXT => self.node(a[0]).text = Some(text_block(&a[1..], blob)),
+                A11Y => {
+                    let text = |i: usize| string(blob, a[i], a[i + 1]).to_owned();
+                    self.node(a[0]).access = Access {
+                        flags: a[1],
+                        role: text(2),
+                        label: text(4),
+                        hint: text(6),
+                        value: text(8),
+                    };
+                }
                 INPUT => {
                     self.node(a[0]).input = Some(Input {
                         value: string(blob, a[1], a[2]).to_owned(),

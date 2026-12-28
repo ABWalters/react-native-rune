@@ -1,6 +1,7 @@
 //! `librn_rune`: the host's drawing library on Rune's public API, unmodified. Every mounted node is
 //! an absolutely placed Rune element, built again after each change, as a Rune app's view is.
 
+mod a11y;
 mod ffi;
 mod scene;
 mod view;
