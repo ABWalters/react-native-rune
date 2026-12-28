@@ -17,7 +17,6 @@ set(REACT_NATIVE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/react-native")
 set(REACT_COMMON_DIR "${REACT_NATIVE_DIR}/ReactCommon")
 set(REACT_ANDROID_DIR "${REACT_NATIVE_DIR}/ReactAndroid")
 
-find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Dependencies)
@@ -27,6 +26,8 @@ add_executable(rnhost
   host/main.cpp host/runtime.cpp host/mounting.cpp host/input.cpp host/accessibility.cpp host/text.cpp host/modules.cpp)
 target_link_libraries(rnhost PRIVATE ${RN_LIBRARIES} Threads::Threads ${CMAKE_DL_LIBS} $<$<PLATFORM_ID:Linux>:atomic>)
 target_compile_options(rnhost PRIVATE -Wall -Wno-unused-parameter -fexceptions -frtti)
+# Where the Hermes library is, which macOS does not find by itself.
+set_property(TARGET rnhost APPEND PROPERTY BUILD_RPATH "${CMAKE_BINARY_DIR}/hermes/lib")
 
 add_library(rn_null SHARED null/null.cpp)
 set_target_properties(rn_null PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
