@@ -1,0 +1,26 @@
+// Bundles an app that may live outside this repository, using this repository's React Native.
+// scripts/bundle.sh copies this file next to the generated entry point.
+const path = require('path');
+
+const root = process.env.RNRUNE_ROOT;
+const app = process.env.RNRUNE_APP_DIR;
+const modules = path.join(root, 'node_modules');
+const { getDefaultConfig, mergeConfig } = require(
+  require.resolve('@react-native/metro-config', { paths: [root] }),
+);
+
+// One copy of these, even when the app has its own node_modules.
+const ours = /^(react|react-native|@react-native)($|\/)/;
+
+module.exports = mergeConfig(getDefaultConfig(__dirname), {
+  watchFolders: [modules, app],
+  resolver: {
+    nodeModulesPaths: [modules],
+    resolveRequest: (context, name, platform) => {
+      const from = ours.test(name)
+        ? { ...context, originModulePath: path.join(root, 'package.json') }
+        : context;
+      return context.resolveRequest(from, name, platform);
+    },
+  },
+});
