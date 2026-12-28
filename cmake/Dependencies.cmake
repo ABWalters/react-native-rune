@@ -248,7 +248,7 @@ set(hermes_library "${hermes_binary_dir}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}herme
 # Windows links with the import library and loads the DLL, which is elsewhere.
 set(hermes_implib "")
 if(WIN32)
-  set(hermes_library "${hermes_binary_dir}/bin/hermesvm.dll")
+  set(hermes_library "${hermes_binary_dir}/lib/hermesvm.dll")
   set(hermes_implib "${hermes_binary_dir}/lib/hermesvm.lib")
 endif()
 # Hermes knows Windows through the compiler's MSVC-style driver only.
@@ -285,7 +285,7 @@ ExternalProject_Add(hermes_build
     -DHERMESVM_HEAP_HV_MODE=HEAP_HV_PREFER32
     ${hermes_windows_args}
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target hermesvm hermesc
-  BUILD_BYPRODUCTS "${hermes_library}" ${hermes_implib} "${hermes_binary_dir}/bin/hermesc"
+  BUILD_BYPRODUCTS "${hermes_library}" ${hermes_implib} "${hermes_binary_dir}/bin/hermesc${CMAKE_EXECUTABLE_SUFFIX}"
   INSTALL_COMMAND ""
   USES_TERMINAL_BUILD ON)
 
@@ -299,7 +299,7 @@ add_dependencies(hermes-engine::hermesvm hermes_build)
 # it gives the bytecode that this Hermes runs.
 add_executable(hermes-engine::hermesc IMPORTED GLOBAL)
 set_target_properties(hermes-engine::hermesc PROPERTIES
-  IMPORTED_LOCATION "${hermes_binary_dir}/bin/hermesc")
+  IMPORTED_LOCATION "${hermes_binary_dir}/bin/hermesc${CMAKE_EXECUTABLE_SUFFIX}")
 add_dependencies(hermes-engine::hermesc hermes_build)
 
 # --- Codegen ------------------------------------------------------------------
