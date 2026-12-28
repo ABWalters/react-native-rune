@@ -157,7 +157,11 @@ def addon(env, run, start):
            "400x400"], {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
 
     def shows(what, x, y, colour):
-        wait_for(what, lambda: pixel(env, x, y) == bytes(colour), log)
+        end = time.monotonic() + 30
+        while pixel(env, x, y) != bytes(colour) and time.monotonic() < end:
+            time.sleep(0.1)
+        saw = list(pixel(env, x, y))
+        wait_for(f"{what} (saw {saw})", lambda: pixel(env, x, y) == bytes(colour), log, seconds=5)
 
     def said(line, times=1):
         wait_for(line, lambda: log.read_text(errors="replace").count(f"{line}\n") >= times, log)

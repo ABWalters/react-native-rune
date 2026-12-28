@@ -15,6 +15,7 @@ impl Component for Swatch {
     fn draw(&mut self, context: &Context) -> El {
         let number = |name: &str| context.props[name].as_u64().unwrap_or(0) as u32;
         let colour = number("colour");
+        eprintln!("dbg draw {colour:06x} {}", self.presses.get());
         let [r, g, b] = [(colour >> 16) as u8, (colour >> 8) as u8, colour as u8];
         let label = context.props["label"].as_str().unwrap_or_default();
         let (presses, handle) = (self.presses.clone(), context.handle);
