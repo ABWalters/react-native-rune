@@ -327,18 +327,22 @@ def animation(env, run, start):
     pointer.click(300, 350)
     said("animation: pressed")
 
-    def busy():
-        stat = Path(f"/proc/{app.pid}/stat").read_text().rsplit(")", 1)[1].split()
-        return (int(stat[11]) + int(stat[12])) / os.sysconf("SC_CLK_TCK")
-
-    before = busy()
-    time.sleep(1)
-    if busy() - before > 0.2:
-        sys.exit(f"frames go on while nothing moves: {busy() - before:.2f} s of CPU in 1 s")
     said("animation: done true")
     for y, colour in [(50, (255, 0, 0)), (150, (0, 0, 255))]:
         shows("a box at the end", 290, y, colour)
     shows("the box faded out", 250, 250, (255, 255, 255))
+
+    def busy():
+        stat = Path(f"/proc/{app.pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return (int(stat[11]) + int(stat[12])) / os.sysconf("SC_CLK_TCK")
+
+    def quiet():
+        before = busy()
+        time.sleep(1)
+        return busy() - before < 0.1
+
+    # A software GPU goes on working for a moment; frames that never stop go on for good.
+    wait_for("frames to stop once nothing moves", quiet, log, seconds=15)
     frames = int(re.search(r"animation: frames (\d+)", log.read_text()).group(1))
     if not 20 <= frames <= 75:
         sys.exit(f"{frames} frames in a second")
