@@ -9,11 +9,13 @@ export default function App() {
   const native = useRef(new Animated.Value(0)).current;
   const js = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    let frames = 0;
-    const start = performance.now();
+    // The first few are not timed: the first drawing can take seconds on a software GPU.
+    let frames = -5;
+    let start = 0;
     const count = () => {
       frames += 1;
-      if (performance.now() - start < 1000) requestAnimationFrame(count);
+      if (frames === 0) start = performance.now();
+      if (frames <= 0 || performance.now() - start < 1000) requestAnimationFrame(count);
       else {
         say(`frames ${frames}`);
         move();
