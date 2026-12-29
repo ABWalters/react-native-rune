@@ -60,7 +60,7 @@ folly::dynamic dimensions(const Screen &screen) {
 
 std::shared_ptr<TurboModule> getModule(const std::string &name,
                                        const std::shared_ptr<CallInvoker> &invoker,
-                                       const Screen &screen) {
+                                       const Screen &screen, const std::string &script) {
   auto module = std::make_shared<Module>(name, invoker);
   if (name == "PlatformConstants") {
     module->constants(folly::dynamic::object("isTesting", false)("forceTouchAvailable", false)(
@@ -74,7 +74,9 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         .method("setValues", nothing)
         .method("deleteValues", nothing);
   } else if (name == "SourceCode") {
-    module->constants(folly::dynamic::object("scriptURL", "file:///main.jsbundle"));
+    // Where `require`d files are found: beside the bundle.
+    module->constants(folly::dynamic::object("scriptURL", script));
+  } else if (name == "ImageLoader") {  // <Image> insists on it; its methods are not here yet
   } else if (name == "AppState") {
     module->constants(folly::dynamic::object("initialAppState", "active"))
         .method("getCurrentAppState",

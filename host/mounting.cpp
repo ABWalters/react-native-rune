@@ -3,6 +3,9 @@
 #include "addon.h"
 #include "text_units.h"
 
+#include <react/renderer/components/image/ImageEventEmitter.h>
+#include <react/renderer/components/image/ImageProps.h>
+#include <react/renderer/components/image/ImageState.h>
 #include <react/renderer/components/iostextinput/TextInputProps.h>
 #include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
 #include <react/renderer/components/text/ParagraphState.h>
@@ -24,6 +27,7 @@ int kindOf(const ShadowView &view) {
   if (name == "Paragraph") return RN_KIND_TEXT;
   if (name == "ScrollView") return RN_KIND_SCROLL;
   if (name == "TextInput") return RN_KIND_INPUT;
+  if (name == "Image") return RN_KIND_IMAGE;
   if (addonNames.count(std::string(name))) return RN_KIND_ADDON;
   return RN_KIND_VIEW;
 }
@@ -145,7 +149,38 @@ void Mounting::encode(Batch &batch, Node &node) {
     batch.string(addonProps(*view.props));
     batch.end(at);
   }
+  if (node.kind == RN_KIND_IMAGE) encodeImage(batch, node);
   encodeAccessibility(batch, node);
+}
+
+// The state holds the source that fits the box best, of those the props offer.
+static ImageSource sourceOf(const ShadowView &view) {
+  if (view.state) {
+    auto state = std::static_pointer_cast<const ConcreteState<ImageState>>(view.state);
+    return state->getData().getImageSource();
+  }
+  const auto &sources = static_cast<const ImageProps &>(*view.props).sources;
+  return sources.empty() ? ImageSource{} : sources.front();
+}
+
+void Mounting::encodeImage(Batch &batch, Node &node) {
+  const auto &props = static_cast<const ImageProps &>(*node.view.props);
+  auto at = batch.begin(RN_IMAGE);
+  batch.words.push_back(node.view.tag);
+  auto uri = sourceOf(node.view).uri;
+  // The state's source has the screen's scale: the file's own is in the props.
+  float scale = 1;
+  for (const auto &source : props.sources) {
+    if (source.uri == uri && source.scale > 0) scale = source.scale;
+  }
+  const auto &insets = node.view.layoutMetrics.contentInsets;
+  batch.string(uri);
+  batch.words.insert(batch.words.end(),
+                     {static_cast<uint32_t>(props.resizeMode), props.tintColor ? 1u : 0u,
+                      props.tintColor ? argb(*props.tintColor) : 0u, units(scale),
+                      units(insets.left), units(insets.top), units(insets.right),
+                      units(insets.bottom)});
+  batch.end(at);
 }
 
 void Mounting::encodeInput(Batch &batch, Node &node) {
@@ -290,9 +325,32 @@ void Mounting::command(Tag tag, const std::string &name, const folly::dynamic &a
 
 void Mounting::event(Tag tag, const std::string &name, const std::string &json) {
   auto *node = find(tag);
-  if (!node || node->kind != RN_KIND_ADDON || !node->view.eventEmitter) return;
+  if (!node || !node->view.eventEmitter) return;
+  if (node->kind == RN_KIND_IMAGE) {
+    imageEvent(*node, name, folly::parseJson(json));
+    return;
+  }
+  if (node->kind != RN_KIND_ADDON) return;
   auto emitter = std::static_pointer_cast<const ViewEventEmitter>(node->view.eventEmitter);
   emitter->dispatchEvent(name, folly::parseJson(json));
+}
+
+void Mounting::imageEvent(const Node &node, const std::string &name, const folly::dynamic &data) {
+  auto emitter = std::static_pointer_cast<const ImageEventEmitter>(node.view.eventEmitter);
+  if (name == "loadStart") {
+    emitter->onLoadStart();
+    return;
+  }
+  auto source = sourceOf(node.view);
+  if (name == "load") {
+    source.size = {static_cast<Float>(data["width"].asInt()),
+                   static_cast<Float>(data["height"].asInt())};
+    source.scale = 1;
+    emitter->onLoad(source);
+  } else {
+    emitter->onError(ImageErrorInfo{"cannot load " + source.uri, 0, {}});
+  }
+  emitter->onLoadEnd();
 }
 
 }  // namespace rnhost

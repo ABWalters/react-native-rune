@@ -39,11 +39,14 @@ scripts/dev.sh example/App.tsx --size 400x720
 Metro listens on this machine only, on port 8081 or `$RNRUNE_METRO_PORT`. Only Linux is tested.
 Errors are printed to the terminal; there is no in-app error screen.
 
+Files an app `require`s are written to `assets/` beside the bundle and go with it.
+
 Everything is built into `./build`, or `$RNRUNE_BUILD`.
 
 ## What works
 
-`View`, `Text`, `Pressable`, `ScrollView`, `FlatList`, plain `TextInput` (controlled value,
+`View`, `Text`, `Pressable`, `ScrollView`, `FlatList`, `Image` (bundled files and `data:` URLs;
+resize modes, `tintColor` and load events), plain `TextInput` (controlled value,
 `maxLength`, focus and blur, multi-line, `secureTextEntry`, `editable`, `autoFocus`,
 `onSubmitEditing`, `onKeyPress`, `selection` and `onSelectionChange`), dead keys, Wayland input
 methods (as for Chinese or Japanese), screen reader labels, hints, roles, states, hidden content
@@ -58,7 +61,11 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
-- No images, animation or multiple windows.
+- No animation or multiple windows.
+- Images load from files the app `require`s, `data:` URLs and the development server, not from the
+  network. `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or
+  fail. Images are tested on Linux only. An `Image` inside
+  `Text` does not show. The screen's scale is taken to be 1, so `@2x` files are not picked.
 - No native modules of your own, so no Expo modules and no existing libraries with native code.
   Components can be added in Rust (below).
 - No networking in the app: `fetch` fails.

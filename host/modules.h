@@ -18,6 +18,6 @@ folly::dynamic dimensions(const Screen &screen);
 
 std::shared_ptr<facebook::react::TurboModule> getModule(
     const std::string &name, const std::shared_ptr<facebook::react::CallInvoker> &invoker,
-    const Screen &screen);
+    const Screen &screen, const std::string &script);
 
 }  // namespace rnhost

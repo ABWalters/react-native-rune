@@ -3,6 +3,7 @@
 
 mod a11y;
 mod ffi;
+mod images;
 mod scene;
 mod view;
 
@@ -61,6 +62,7 @@ impl Field {
 #[derive(Default)]
 pub struct State {
     pub fields: HashMap<i32, Field>,
+    pub images: images::Images,
     started: bool,
 }
 
@@ -162,11 +164,30 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
             )
         };
     }
+    // After the callbacks above, which can change what an image shows.
+    if let Some(waker) = WAKER.lock().unwrap().clone() {
+        SCENE.with_borrow_mut(|scene| s.images.sync(scene, &waker));
+    }
+    let loaded = s.images.finished();
+    let redraw = !loaded.is_empty();
+    for (tag, name, json) in loaded {
+        // SAFETY: as above.
+        unsafe {
+            (cb.event)(
+                cb.ctx,
+                tag,
+                name.as_ptr(),
+                name.len() as u32,
+                json.as_ptr(),
+                json.len() as u32,
+            )
+        };
+    }
     for (tag, start, end) in MOVED.take() {
         // SAFETY: as above.
         unsafe { (cb.selection)(cb.ctx, tag, start as u32, end as u32) };
     }
-    settle(s, tx)
+    settle(s, tx) || redraw
 }
 
 fn render(s: &State, _: &mut Cx<State>) -> El {

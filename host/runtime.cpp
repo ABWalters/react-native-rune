@@ -5,6 +5,7 @@
 #include "addon.h"
 #include "http.h"
 
+#include <filesystem>
 #include <logger/react_native_log.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsOverridesOSSStable.h>
@@ -13,6 +14,7 @@
 #include <react/logging/DefaultLogger.h>
 #include <react/renderer/animationbackend/AnimationChoreographer.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
+#include <react/renderer/components/image/ImageComponentDescriptor.h>
 #include <react/renderer/components/iostextinput/TextInputComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
@@ -68,6 +70,18 @@ void logJavaScript(const std::string &message, unsigned int level) {
   if (level >= ReactNativeLogLevelWarning) fprintf(stderr, "js: %s\n", message.c_str());
 }
 
+// Characters that mean something else in a URL are encoded.
+std::string fileUrl(const std::string &path) {
+  std::string url = "file://";
+  for (char c : std::filesystem::absolute(path).generic_string()) {
+    if (c == '%') url += "%25";
+    else if (c == '#') url += "%23";
+    else if (c == '?') url += "%3F";
+    else url += c;
+  }
+  return url;
+}
+
 }  // namespace
 
 // What Fabric tells the platform, passed on to the drawing thread. Called on either thread.
@@ -81,6 +95,7 @@ class Runtime::Mounter : public IMountingManager {
     add<ScrollViewComponentDescriptor>();
     add<ScrollContentViewComponentDescriptor>();
     add<TextInputComponentDescriptor>();
+    add<ImageComponentDescriptor>();
     // A refused name leaves the set, so mounting does not take that component for an add-on's.
     for (auto it = addonNames.begin(); it != addonNames.end();) {
       if (names_.insert(*it).second) {
@@ -171,12 +186,13 @@ void Runtime::start() {
     if (error.isFatal) _exit(3);
   };
   TurboModuleProviders modules{
-      [screen = screen_, dev](const std::string &name,
+      [screen = screen_, dev,
+       script = fileUrl(bundle_)](const std::string &name,
                               const std::shared_ptr<CallInvoker> &invoker)
           -> std::shared_ptr<TurboModule> {
         // ReactCxxPlatform's knows where the development server's bundle came from.
         if (dev && name == "SourceCode") return nullptr;
-        return getModule(name, invoker, screen);
+        return getModule(name, invoker, screen, script);
       }};
   ReactInstanceConfig config;
   config.appId = config.deviceName = "rnhost";
