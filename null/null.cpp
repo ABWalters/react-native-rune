@@ -3,6 +3,7 @@
 #include "../host/backend.h"
 
 #include <condition_variable>
+#include <cstdlib>
 #include <mutex>
 
 namespace {
@@ -17,6 +18,9 @@ int rn_backend_run(const rn_callbacks *cb, uint32_t width, uint32_t height, cons
                    uint32_t) {
   quitting = false;
   cb->resize(cb->ctx, width * RN_UNIT, height * RN_UNIT, 1.0f);
+  // As a window does that learns its screen's scale after opening, for test/smoke.py.
+  if (const char *late = std::getenv("RNRUNE_NULL_LATE_SCALE"))
+    cb->resize(cb->ctx, width * RN_UNIT, height * RN_UNIT, std::strtof(late, nullptr));
   std::unique_lock lock(mutex);
   while (!quitting) {
     cv.wait(lock, [] { return woken || quitting; });

@@ -209,6 +209,19 @@ def images(env, run, start):
     print("ok images")
 
 
+def late_scale(app):
+    """A scale learnt after React Native started still reaches JavaScript."""
+    command = [BUILD / "native/rnhost", BUILD / "native/librn_null.so", app]
+    env = {**os.environ, "RNRUNE_NULL_LATE_SCALE": "2"}
+    try:
+        said = subprocess.run(command, env=env, capture_output=True, text=True, timeout=20).stderr
+    except subprocess.TimeoutExpired as running:
+        said = (running.stderr or b"").decode(errors="replace")
+    if "images: ratio=2\n" not in said:
+        sys.exit(f"a late scale was lost:\n{said}")
+    print("ok late scale")
+
+
 def dense_screen(env, run, start):
     """On a screen with two pixels a point, the app knows, and `@2x` files are picked."""
     log = run / "dense.log"
@@ -477,6 +490,7 @@ def window(app, idle, run):
 def main():
     reloads(bundle("example/App.tsx"), BUILD / "native/librn_null.so")
     print("ok reloads")
+    late_scale(bundle("test/images/App.tsx"))
     app = bundle("test/app/App.tsx")
     with tempfile.TemporaryDirectory(prefix="rnrune-") as run:
         window(app, bundle("test/idle/App.tsx"), Path(run))

@@ -8,6 +8,7 @@
 #include <react/renderer/core/LayoutContext.h>
 
 #include <memory>
+#include <mutex>
 #include <string>
 
 namespace facebook::react {
@@ -31,6 +32,7 @@ class Runtime {
 
  private:
   void stop();
+  Screen screen() const;
   facebook::react::LayoutConstraints constraints() const;
   facebook::react::LayoutContext layoutContext() const;
   class Mounter;
@@ -38,6 +40,8 @@ class Runtime {
   std::shared_ptr<facebook::react::RunLoopObserverManager> events_;
   std::unique_ptr<facebook::react::ReactHost> host_;
   const std::string bundle_, metro_;
+  // Written on the drawing thread, which alone may read it without the lock.
+  mutable std::mutex screenMutex_;
   Screen screen_;
   Mounting &mounting_;
 };

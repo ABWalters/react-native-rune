@@ -171,13 +171,14 @@ void Runtime::start() {
     if (error.isFatal) _exit(3);
   };
   TurboModuleProviders modules{
-      [screen = screen_, dev,
+      // As it is when JavaScript asks: the window can learn its scale after start.
+      [this, dev,
        script = fileUrl(bundle_)](const std::string &name,
                               const std::shared_ptr<CallInvoker> &invoker)
           -> std::shared_ptr<TurboModule> {
         // ReactCxxPlatform's knows where the development server's bundle came from.
         if (dev && name == "SourceCode") return nullptr;
-        return getModule(name, invoker, screen, script);
+        return getModule(name, invoker, screen(), script);
       }};
   ReactInstanceConfig config;
   config.appId = config.deviceName = "rnhost";
@@ -229,8 +230,16 @@ LayoutContext Runtime::layoutContext() const {
   return layout;
 }
 
+Screen Runtime::screen() const {
+  std::lock_guard lock(screenMutex_);
+  return screen_;
+}
+
 void Runtime::resize(Screen screen) {
-  screen_ = screen;
+  {
+    std::lock_guard lock(screenMutex_);
+    screen_ = screen;
+  }
   if (!host_) return;
   mounting_.resize(screen.width, screen.height);
   // On the JavaScript thread, so that it cannot collide with a commit of React's. When the two
