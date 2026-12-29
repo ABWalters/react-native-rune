@@ -34,7 +34,7 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
   - [x] Images: bundled files and `data:` URLs, resize modes, tint and load events.
   - [x] Networking: `fetch` and `XMLHttpRequest` over HTTP and HTTPS, and images from the network.
     Open: `Blob`, cookies and `wss:`.
-  - [x] Animation: `Animated` with either driver, `requestAnimationFrame` paced by the screen, and
+  - [x] Animation: `Animated` with either driver, `requestAnimationFrame` at 60 Hz, and
     `transform`. Open: `LayoutAnimation`.
   - [ ] The remaining core components (`Modal`, `Switch`, `ActivityIndicator`), text styles, hover and keyboard events, dark mode, `Alert` and
     `Linking`.

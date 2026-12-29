@@ -63,8 +63,11 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
 - `LayoutAnimation` does nothing: changes happen at once.
-- 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened. A scaled or rotated view's
-  touch coordinates and measurements ignore the scale and rotation.
+- Animations and `requestAnimationFrame` run at 60 Hz on every screen: Rune tells apps neither
+  the screen's refresh rate nor when it refreshes.
+- 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened, and `backfaceVisibility` is
+  ignored. A scaled or rotated view's touch coordinates and measurements ignore the scale and
+  rotation.
 - No multiple windows.
 - `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or fail,
   and a source's `headers` are not sent. Images are tested on Linux only. An `Image` inside `Text`

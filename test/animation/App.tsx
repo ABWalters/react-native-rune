@@ -14,11 +14,15 @@ export default function App() {
     const count = () => {
       frames += 1;
       if (performance.now() - start < 1000) requestAnimationFrame(count);
-      else say(`frames ${frames}`);
+      else {
+        say(`frames ${frames}`);
+        move();
+      }
     };
     requestAnimationFrame(count);
     const cancelled = requestAnimationFrame(() => say('a cancelled frame ran'));
     cancelAnimationFrame(cancelled);
+    const move = () => {
     // Held half-way long enough for a test to look.
     const stops = (value: Animated.Value, useNativeDriver: boolean) =>
       Animated.sequence([
@@ -30,6 +34,7 @@ export default function App() {
     Animated.parallel([stops(native, true), stops(js, false)]).start(({ finished }) =>
       say(`done ${finished}`),
     );
+    };
   }, [native, js]);
   const across = { inputRange: [0, 1], outputRange: [0, 200] };
   return (

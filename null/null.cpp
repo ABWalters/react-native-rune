@@ -19,18 +19,22 @@ int rn_backend_run(const rn_callbacks *cb, uint32_t width, uint32_t height, cons
   quitting = false;
   cb->resize(cb->ctx, width * RN_UNIT, height * RN_UNIT, 1.0f);
   std::unique_lock lock(mutex);
+  // With no screen, a frame is a sixtieth of a second.
+  constexpr std::chrono::microseconds kFrame(16667);
+  auto due = std::chrono::steady_clock::now();
   while (!quitting) {
-    // With no screen, a frame is a sixtieth of a second.
-    bool frame = false;
     if (frames) {
-      frame = !cv.wait_for(lock, std::chrono::microseconds(16667),
-                           [] { return woken || quitting; });
+      cv.wait_until(lock, due, [] { return woken || quitting; });
     } else {
       cv.wait(lock, [] { return woken || quitting || frames; });
       if (!woken && !quitting) continue;
     }
-    woken = false;
+    // A due frame goes before a wake, which is still there on the next turn.
+    auto now = std::chrono::steady_clock::now();
+    bool frame = frames && !quitting && now >= due;
+    if (frame) due = now - due < kFrame ? due + kFrame : now + kFrame;
     if (quitting) break;
+    if (!frame) woken = false;
     lock.unlock();
     frame ? cb->frame(cb->ctx) : cb->wake(cb->ctx);
     lock.lock();

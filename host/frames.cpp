@@ -39,6 +39,8 @@ std::shared_ptr<AnimationChoreographer> choreographer() {
   auto made = std::make_shared<Choreographer>();
   std::lock_guard lock(mutex);
   current = made;
+  animating = false;
+  waiting.reset();
   return made;
 }
 

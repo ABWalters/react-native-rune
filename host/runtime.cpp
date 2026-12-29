@@ -213,12 +213,13 @@ void Runtime::stop() {
   if (!host_) return;
   *mounter_->alive = false;
   host_->stopAllSurfaces();
-  frames::stop();
   // Lets JavaScript finish unmounting before its thread stops.
   auto unmounted = std::make_shared<std::promise<void>>();
   host_->runOnRuntimeScheduler([unmounted](jsi::Runtime &) { unmounted->set_value(); },
                                SchedulerPriority::IdlePriority);
   unmounted->get_future().wait();
+  // After unmounting, which can still ask for frames.
+  frames::stop();
   host_.reset();
   // Drops what the old instance queued while it can still be named.
   mainQueue.drain();

@@ -245,6 +245,8 @@ struct Parent {
     scroll: [f32; 2],
     /// The part of the window a scroll view above shows: left, top, right, bottom.
     view: Option<[f32; 4]>,
+    /// Inside a scaled or turned view, where `at` is not where it is drawn.
+    turned: bool,
 }
 
 fn node(
@@ -272,7 +274,8 @@ fn node(
     let y = top - parent.scroll[1] - parent.border[1];
     // Boxes a scroll view does not show are not built: the list keeps many screens mounted.
     if parent.view.is_some_and(|[left, top, right, bottom]| {
-        matrix.is_none()
+        !parent.turned
+            && matrix.is_none()
             && b.h > 0.0
             && (at.x + b.w <= left || at.x >= right || at.y + b.h <= top || at.y >= bottom)
     }) {
@@ -386,6 +389,7 @@ fn node(
         } else {
             parent.view
         },
+        turned: parent.turned || matrix.is_some(),
     };
     let box_only = b.flags & POINTER_BOX_ONLY != 0;
     for child in &node.children {
