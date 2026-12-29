@@ -16,6 +16,12 @@ if(NOT WIN32)
   list(APPEND folly_flags -DFOLLY_HAVE_CLOCK_GETTIME=1 -DFOLLY_HAVE_PTHREAD=1)
 endif()
 
+# Without this folly defines jemalloc's function names as variables, which other libraries (the TLS
+# one, in net/) then call.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  list(APPEND folly_flags -DFOLLY_HAVE_WEAK_SYMBOLS=1)
+endif()
+
 add_library(folly_runtime STATIC
   folly/Conv.cpp
   folly/detail/StaticSingletonManager.cpp

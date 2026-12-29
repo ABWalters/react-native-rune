@@ -42,15 +42,19 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             build/rune
+            build/native/net
           key: linux-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-${{ github.sha }}
           restore-keys: |
             linux-${{ hashFiles('rune/Cargo.lock', 'package-lock.json') }}-
             linux-
       - run: scripts/build.sh
-      - run: cargo fmt --manifest-path rune/Cargo.toml --check
+      - run: cargo fmt --manifest-path rune/Cargo.toml --all --check
       - run: >
           CARGO_TARGET_DIR=build/rune cargo clippy --release --locked
-          --manifest-path rune/Cargo.toml -- -D warnings
+          --manifest-path rune/Cargo.toml --workspace -- -D warnings
+      - run: >
+          CARGO_TARGET_DIR=build/rune cargo test --release --locked
+          --manifest-path rune/Cargo.toml -p rn-net
       - run: python3 test/smoke.py
         env:
           WLR_RENDERER: pixman
@@ -119,6 +123,7 @@ jobs:
       - run: cargo build --release --locked --manifest-path rune/Cargo.toml
         env:
           CARGO_TARGET_DIR: build/rune
+          AWS_LC_SYS_PREBUILT_NASM: 1
       # What a Visual Studio prompt has: Hermes needs Microsoft's assembler and linker.
       - name: Visual Studio environment
         shell: pwsh

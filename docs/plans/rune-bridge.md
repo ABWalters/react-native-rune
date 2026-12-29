@@ -32,9 +32,11 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
     from the spec, and modules.
 - [ ] 3. **Core capability.**
   - [x] Images: bundled files and `data:` URLs, resize modes, tint and load events.
+  - [x] Networking: `fetch` and `XMLHttpRequest` over HTTP and HTTPS, and images from the network.
+    Open: `Blob`, cookies and `wss:`.
   - [ ] Animation, the remaining core components (`Modal`, `Switch`, `ActivityIndicator`), text
-    styles, hover and keyboard events, networking (images from the network too), dark mode, `Alert`
-    and `Linking`.
+    styles, hover and keyboard events, dark mode, `Alert` and
+    `Linking`.
 - [ ] 4. **Libraries.** Reanimated, Gesture Handler, navigation, SVG and storage.
 - [ ] 5. **Desktop.** Several windows, menus, file dialogs, notifications, drag and drop.
 - [ ] 6. **Ship.** A setup command and Linux packages.

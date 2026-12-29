@@ -1,11 +1,10 @@
-// The HTTP client React Native's development server support downloads the app with.
+// React Native's HTTP client, on the networking library (net/).
 #pragma once
 
 #include <react/http/IHttpClient.h>
 
 namespace rnhost {
 
-// Plain http only: for a development server on this machine or its network.
-facebook::react::HttpClientFactory devHttpClientFactory();
+facebook::react::HttpClientFactory httpClientFactory();
 
 }  // namespace rnhost
