@@ -307,7 +307,8 @@ def animation(env, run, start):
     log = run / "animation.log"
     app = start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
                  bundle("test/animation/App.tsx"), "--size", "400x400"],
-                {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+                # Rune's CPU renderer, its choice with no GPU, does not scale or turn.
+                {**env, "RNRUNE_FONTS": str(BUILD / "fonts"), "RUNE_CPU_FIRST": "0"}, log)
     shows, said = expect(env, log)
     said("animation: half way")
     # The stretch from 100 to 200 across is each box's, half-way and nowhere else.
