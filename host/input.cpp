@@ -41,11 +41,20 @@ std::string limited(const std::string &before, const std::string &after, int max
 
 using namespace facebook::react;
 
+// How far a view's transform moves it. Its scale and rotation are not followed here.
+static std::pair<float, float> translation(const ShadowView &view) {
+  if (!view.props) return {0, 0};  // the root
+  auto matrix =
+      static_cast<const ViewProps &>(*view.props).resolveTransform(view.layoutMetrics).matrix;
+  return {matrix[12], matrix[13]};
+}
+
 std::pair<float, float> Mounting::origin(Tag tag) {
   float x = 0, y = 0;
   for (auto *node = find(tag); node && node->view.tag != root_;) {
-    x += node->view.layoutMetrics.frame.origin.x;
-    y += node->view.layoutMetrics.frame.origin.y;
+    auto [dx, dy] = translation(node->view);
+    x += node->view.layoutMetrics.frame.origin.x + dx;
+    y += node->view.layoutMetrics.frame.origin.y + dy;
     node = find(node->parent);
     if (node) x -= node->scrollX, y -= node->scrollY;
   }
@@ -57,7 +66,8 @@ Tag Mounting::hit(Tag tag, float x, float y) {
   auto *node = find(tag);
   if (!node) return 0;
   const auto &frame = node->view.layoutMetrics.frame;
-  float localX = x - frame.origin.x, localY = y - frame.origin.y;
+  auto [dx, dy] = translation(node->view);
+  float localX = x - frame.origin.x - dx, localY = y - frame.origin.y - dy;
   bool inside = localX >= 0 && localY >= 0 && localX < frame.size.width &&
                 localY < frame.size.height;
   if (!inside && node->kind == RN_KIND_SCROLL) return 0;

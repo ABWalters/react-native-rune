@@ -2,13 +2,14 @@
 // per character.
 #include "../host/backend.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 
 namespace {
 std::mutex mutex;
 std::condition_variable cv;
-bool woken = false, quitting = false;
+bool woken = false, quitting = false, frames = false;
 }  // namespace
 
 extern "C" {
@@ -19,11 +20,19 @@ int rn_backend_run(const rn_callbacks *cb, uint32_t width, uint32_t height, cons
   cb->resize(cb->ctx, width * RN_UNIT, height * RN_UNIT, 1.0f);
   std::unique_lock lock(mutex);
   while (!quitting) {
-    cv.wait(lock, [] { return woken || quitting; });
+    // With no screen, a frame is a sixtieth of a second.
+    bool frame = false;
+    if (frames) {
+      frame = !cv.wait_for(lock, std::chrono::microseconds(16667),
+                           [] { return woken || quitting; });
+    } else {
+      cv.wait(lock, [] { return woken || quitting || frames; });
+      if (!woken && !quitting) continue;
+    }
     woken = false;
     if (quitting) break;
     lock.unlock();
-    cb->wake(cb->ctx);
+    frame ? cb->frame(cb->ctx) : cb->wake(cb->ctx);
     lock.lock();
   }
   return 0;
@@ -32,6 +41,12 @@ int rn_backend_run(const rn_callbacks *cb, uint32_t width, uint32_t height, cons
 void rn_backend_wake(void) {
   std::lock_guard lock(mutex);
   woken = true;
+  cv.notify_one();
+}
+
+void rn_backend_frames(int32_t on) {
+  std::lock_guard lock(mutex);
+  frames = on;
   cv.notify_one();
 }
 

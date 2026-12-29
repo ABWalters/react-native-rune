@@ -62,7 +62,10 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
-- No animation or multiple windows.
+- `LayoutAnimation` does nothing: changes happen at once.
+- 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened. A scaled or rotated view's
+  touch coordinates and measurements ignore the scale and rotation.
+- No multiple windows.
 - `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or fail,
   and a source's `headers` are not sent. Images are tested on Linux only. An `Image` inside `Text`
   does not show.

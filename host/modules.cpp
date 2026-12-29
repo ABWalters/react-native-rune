@@ -1,5 +1,6 @@
 #include "modules.h"
 
+#include "frames.h"
 #include "host.h"
 
 #include <ReactCommon/CallInvoker.h>
@@ -99,6 +100,11 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         .method("removeListeners", nothing);
   } else if (name == "KeyboardObserver" || name == "LinkingManager") {
     module->method("addListener", nothing).method("removeListeners", nothing);
+  } else if (name == "RnFrames") {  // js/frames.js
+    module->method("next", [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t) {
+      frames::next({rt, args[0].asObject(rt).asFunction(rt), invoker});
+      return jsi::Value::undefined();
+    });
   } else if (name == "Clipboard") {
     module->method("setString", [](jsi::Runtime &rt, const jsi::Value *args, size_t) {
       auto text = args[0].asString(rt).utf8(rt);

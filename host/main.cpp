@@ -1,6 +1,7 @@
 // usage: rnhost <librn_*.so> <bundle> [--size WxH] [--title T] [--metro host:port]
 // Environment: RNRUNE_RELOADS=n reloads the app n times once it shows the text in
 // RNRUNE_READY, then quits, with status 1 if it did not get that far.
+#include "frames.h"
 #include "runtime.h"
 
 #include "addon.h"
@@ -102,6 +103,11 @@ int32_t onActivate(void *ctx, int32_t tag) {
   return handled;
 }
 void onClosed(void *) { backend.quit(); }
+void onFrame(void *ctx) {
+  auto &app = *static_cast<App *>(ctx);
+  frames::frame();
+  settle(app);
+}
 void onEvent(void *ctx, int32_t tag, const uint8_t *name, uint32_t nameLength, const uint8_t *json,
              uint32_t jsonLength) {
   auto &app = *static_cast<App *>(ctx);
@@ -154,6 +160,7 @@ int main(int argc, char **argv) {
   if (!library) return 2;
   load(library, backend.run, "rn_backend_run");
   load(library, backend.wake, "rn_backend_wake");
+  load(library, backend.frames, "rn_backend_frames");
   load(library, backend.apply, "rn_backend_apply");
   load(library, backend.measure, "rn_backend_measure");
   load(library, backend.clipboard, "rn_backend_clipboard");
@@ -169,7 +176,7 @@ int main(int argc, char **argv) {
   if (const char *r = getenv("RNRUNE_READY")) app->ready = r;
   rn_callbacks callbacks{app,     onResize, onWake,  onPointer, onWheel,
                          onText,  onFocus,  onClosed, onSubmit, onActivate,
-                         onKey,   onSelection, onEvent};
+                         onKey,   onSelection, onEvent, onFrame};
   // A toolkit may call exit() inside run(), as Rune does when its compositor goes away. Leave
   // before C++ globals are destroyed under the JavaScript thread. A failure status is lost here.
   std::atexit([] {

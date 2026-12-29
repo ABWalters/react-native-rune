@@ -33,6 +33,7 @@ thread_local! {
 static WAKER: Mutex<Option<Waker>> = Mutex::new(None);
 static WOKEN: AtomicBool = AtomicBool::new(false);
 static DIRTY: AtomicBool = AtomicBool::new(false);
+static FRAMES: AtomicBool = AtomicBool::new(false);
 static QUIT: AtomicBool = AtomicBool::new(false);
 static SIZE: OnceLock<(u32, u32)> = OnceLock::new();
 
@@ -65,6 +66,8 @@ pub struct State {
     pub images: images::Images,
     /// What the host was last told: the window's size in points and the screen's scale.
     window: [f32; 3],
+    /// The last frame the host was told of.
+    frame: u64,
 }
 
 fn callbacks() -> Callbacks {
@@ -152,6 +155,16 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
     if WOKEN.swap(false, Ordering::AcqRel) {
         // SAFETY: as above.
         unsafe { (cb.wake)(cb.ctx) };
+    }
+    if FRAMES.load(Ordering::Acquire) {
+        // Other wakes come between frames: once for each.
+        if s.frame != tx.frame_id() {
+            s.frame = tx.frame_id();
+            // SAFETY: as above.
+            unsafe { (cb.frame)(cb.ctx) };
+        }
+        // A time already past: the next frame.
+        tx.wake_at(0.0);
     }
     for event in rn_rune_sdk::host::take_events() {
         let (name, json) = (event.name.as_bytes(), event.json.as_bytes());

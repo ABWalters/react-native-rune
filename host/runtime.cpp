@@ -1,6 +1,7 @@
 // Runs the app on ReactCxxPlatform's ReactHost. This is the platform's side of it: the components,
 // the modules and where mounting goes.
 #include "runtime.h"
+#include "frames.h"
 
 #include "addon.h"
 #include "http.h"
@@ -12,7 +13,6 @@
 #include <react/http/IHttpClient.h>
 #include <react/http/IWebSocketClient.h>
 #include <react/logging/DefaultLogger.h>
-#include <react/renderer/animationbackend/AnimationChoreographer.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/image/ImageComponentDescriptor.h>
 #include <react/renderer/components/iostextinput/TextInputComponentDescriptor.h>
@@ -45,14 +45,6 @@ class Flags : public ReactNativeFeatureFlagsOverridesOSSStable {
   bool useNativeViewConfigsInBridgelessMode() override { return false; }
 };
 
-// Animations are left out, so no frames are ever asked for.
-class Choreographer : public AnimationChoreographer {
- public:
-  void resume() override {}
-  void pause() override {}
-};
-
-// Fetching is left out; requests fail.
 void logJavaScript(const std::string &message, unsigned int level) {
   if (level >= ReactNativeLogLevelWarning) fprintf(stderr, "js: %s\n", message.c_str());
 }
@@ -118,13 +110,29 @@ class Runtime::Mounter : public IMountingManager {
       if (*alive) mounting_.command(tag, name, args);
     });
   }
+  // The native animation driver's changes of opacity and transform, which skip the commit.
+  void synchronouslyUpdateViewOnUIThread(Tag tag, const folly::dynamic &changed) override {
+    mainQueue.post([this, tag, changed, alive = alive] {
+      if (!*alive || !registry_) return;
+      mounting_.update(tag, [&](const ShadowView &view) {
+        PropsParserContext context{view.surfaceId, *context_};
+        return registry_->at(view.componentHandle)
+            .cloneProps(context, view.props, RawProps(changed));
+      });
+    });
+  }
   void setSchedulerTaskExecutor(SchedulerTaskExecutor &&run) noexcept override {
     run_ = std::move(run);
   }
   ComponentRegistryFactory getComponentRegistryFactory() override {
-    return [providers = providers_](const EventDispatcher::Weak &dispatcher,
-                                    const std::shared_ptr<const ContextContainer> &context) {
-      return providers->createComponentDescriptorRegistry({dispatcher, context, nullptr});
+    return [this, providers = providers_](
+               const EventDispatcher::Weak &dispatcher,
+               const std::shared_ptr<const ContextContainer> &context) {
+      auto registry = providers->createComponentDescriptorRegistry({dispatcher, context, nullptr});
+      // Made on the drawing thread, before anything is mounted.
+      registry_ = registry;
+      context_ = context;
+      return registry;
     };
   }
   bool hasComponent(const std::string &name) override { return names_.count(name) > 0; }
@@ -144,6 +152,8 @@ class Runtime::Mounter : public IMountingManager {
   std::mutex unknownMutex_;
   std::set<std::string> unknown_;
   SchedulerTaskExecutor run_;
+  ComponentDescriptorRegistry::Shared registry_;
+  std::shared_ptr<const ContextContainer> context_;
 };
 
 Runtime::Runtime(std::string bundle, std::string metro, Screen screen, Mounting &mounting)
@@ -190,7 +200,7 @@ void Runtime::start() {
   }
   host_ = std::make_unique<ReactHost>(config, mounter_, events_, context, onError, logJavaScript,
                                       nullptr, modules, nullptr, nullptr, nullptr,
-                                      std::make_shared<Choreographer>());
+                                      frames::choreographer());
   if (!host_->loadScript(bundle_, bundle_)) {
     fprintf(stderr, "cannot read %s\n", bundle_.c_str());
     _exit(2);
@@ -203,6 +213,7 @@ void Runtime::stop() {
   if (!host_) return;
   *mounter_->alive = false;
   host_->stopAllSurfaces();
+  frames::stop();
   // Lets JavaScript finish unmounting before its thread stops.
   auto unmounted = std::make_shared<std::promise<void>>();
   host_->runOnRuntimeScheduler([unmounted](jsi::Runtime &) { unmounted->set_value(); },

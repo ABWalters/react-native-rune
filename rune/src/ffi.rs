@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 use crate::scene::{UNIT, text_block};
-use crate::{CALLBACKS, CLIPBOARD, DIRTY, QUIT, SCENE, WAKER, WOKEN, view};
+use crate::{CALLBACKS, CLIPBOARD, DIRTY, FRAMES, QUIT, SCENE, WAKER, WOKEN, view};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -23,6 +23,7 @@ pub struct Callbacks {
     pub key: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32),
     pub selection: unsafe extern "C" fn(*mut c_void, i32, u32, u32),
     pub event: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32, *const u8, u32),
+    pub frame: unsafe extern "C" fn(*mut c_void),
 }
 
 /// # Safety
@@ -105,6 +106,13 @@ pub unsafe extern "C" fn rn_backend_clipboard(utf8: *const u8, len: u32) {
     // SAFETY: the caller's contract.
     let bytes = unsafe { slice(utf8, len) };
     CLIPBOARD.set(Some(String::from_utf8_lossy(bytes).into_owned()));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rn_backend_frames(on: i32) {
+    if !FRAMES.swap(on != 0, Ordering::AcqRel) && on != 0 {
+        rn_backend_wake();
+    }
 }
 
 #[unsafe(no_mangle)]
