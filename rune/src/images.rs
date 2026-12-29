@@ -2,10 +2,7 @@
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::sync::Arc;
-use std::time::Duration;
 
 use rune::Waker;
 use rune::image::{Image, ImageCache};
@@ -86,7 +83,7 @@ impl Images {
     }
 }
 
-/// A file (a path or `file:` URL), an inline `data:` URL, or the development server's `http:`.
+/// A file (a path or `file:` URL), an inline `data:` URL, or `http:` or `https:`.
 fn load(cache: &ImageCache, uri: &str) -> Image {
     if let Some(data) = uri.strip_prefix("data:") {
         let bytes = match data.split_once(',') {
@@ -95,11 +92,11 @@ fn load(cache: &ImageCache, uri: &str) -> Image {
         };
         return cache.load(bytes);
     }
-    if uri.starts_with("http:") {
+    if uri.starts_with("http:") || uri.starts_with("https:") {
         let url = uri.to_owned();
         // A failed fetch gives no bytes, which fails to decode.
         return cache.fetch_keyed(key(uri), move |limit| {
-            Ok(Arc::from(get(&url, limit).unwrap_or_default()))
+            Ok(Arc::from(rn_net::get(&url, limit).unwrap_or_default()))
         });
     }
     // The width is only for vector files, and is part of the cache's key: it must not vary.
@@ -114,26 +111,6 @@ fn key(uri: &str) -> [u8; 32] {
         part.copy_from_slice(&hasher.finish().to_le_bytes());
     }
     key
-}
-
-/// The app has no networking: this reaches only a server on this machine, as Metro is.
-fn get(url: &str, limit: usize) -> Option<Vec<u8>> {
-    let (host, path) = url.strip_prefix("http://")?.split_once('/')?;
-    let (name, port) = host.rsplit_once(':').unwrap_or((host, "80"));
-    // A line break in the address would add to the request.
-    if !matches!(name, "localhost" | "127.0.0.1") || url.chars().any(char::is_control) {
-        return None;
-    }
-    let path = path.replace(' ', "%20");
-    let mut stream = TcpStream::connect((name, port.parse::<u16>().ok()?)).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(30))).ok()?;
-    // HTTP/1.0, so that the body is not sent in chunks.
-    write!(stream, "GET /{path} HTTP/1.0\r\nHost: {host}\r\n\r\n").ok()?;
-    let mut answer = Vec::new();
-    stream.take(limit as u64).read_to_end(&mut answer).ok()?;
-    let head = answer.windows(4).position(|w| w == b"\r\n\r\n")?;
-    let ok = answer.starts_with(b"HTTP/1.0 200") || answer.starts_with(b"HTTP/1.1 200");
-    ok.then(|| answer.split_off(head + 4))
 }
 
 /// Bytes of standard base64; what is not of its alphabet is skipped.

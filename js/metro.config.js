@@ -24,7 +24,9 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), {
       const from = ours.test(name)
         ? { ...context, originModulePath: path.join(root, 'package.json') }
         : context;
-      return context.resolveRequest(from, name, platform);
+      // The host's networking module is the C++ one, which speaks Android's JavaScript.
+      const wanted = /(^|\/)RCTNetworking$/.test(name) ? `${name}.android` : name;
+      return context.resolveRequest(from, wanted, platform);
     },
   },
 });

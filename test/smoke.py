@@ -6,12 +6,16 @@ The window opens in a private headless sway with no session bus, never on the de
 Needs sway, grim and wtype.
 """
 
+import base64
+import http.server
+import json
 import os
 import re
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -20,6 +24,9 @@ from pointer import Pointer
 from start import BUILD, ROOT, bundle, reloads
 
 RED = bytes((255, 0, 0))
+# Two by two pixels of red.
+RED_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9"
+                           "i18U1AAAAABJRU5ErkJggg==")
 
 
 def wait_for(what, ready, log=None, seconds=30):
@@ -217,6 +224,76 @@ def dense_screen(env, run, start):
     print("ok dense screen")
 
 
+class Server(http.server.BaseHTTPRequestHandler):
+    """What test/network/App.tsx asks for."""
+
+    def log_message(self, *args):
+        pass
+
+    def answer(self, body, status=200, **headers):
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/json":
+            self.answer(json.dumps({"word": "héllo"}).encode(), Content_Type="application/json",
+                        X_Test="yes")
+        elif self.path == "/words":
+            self.answer("é€😀".encode(), X_Test="yes")
+        elif self.path == "/bytes":
+            self.answer(bytes([0, 255, 128, 10]))
+        elif self.path == "/moved":
+            self.answer(b"", 302, Location="/json")
+        elif self.path == "/red.png":
+            self.answer(RED_PNG, Content_Type="image/png")
+        elif self.path == "/slow":
+            time.sleep(3)
+            try:
+                self.answer(b"late")
+            except OSError:
+                pass  # the app gave up, as asked
+        else:
+            self.answer(b"no", 404)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        kind = self.headers["Content-Type"].split(";")[0]
+        if kind == "multipart/form-data":
+            body = b"form" if b'name="field"\r\n\r\nvalue' in body else body
+        self.answer(f"{self.headers['X-Sent']} {kind} ".encode() + body)
+
+
+def network(env, run, start):
+    """`fetch`, `XMLHttpRequest` and images reach a server."""
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}"
+    source = run / "network.tsx"
+    text = (ROOT / "test/network/App.tsx").read_text().replace("SERVER", address)
+    entry = ROOT / "test/network/.App.tsx"
+    entry.write_text(text)
+    try:
+        js = bundle("test/network/.App.tsx")
+    finally:
+        entry.unlink()
+    log = run / "network.log"
+    start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so", js, "--size", "400x400"],
+          {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+    shows, said = expect(env, log)
+    for line in ["json 200 héllo yes", "moved héllo", "bytes 0,255,128,10", "missing 404 false",
+                 "post a text/plain sent é", "xhr é€😀 yes", "words é€😀",
+                 "form b multipart/form-data form", "aborted AbortError",
+                 "timed out", "refused TypeError", "image 2x2"]:
+        said(f"network: {line}")
+    shows("an image from the server", 50, 50, (255, 0, 0))
+    server.shutdown()
+    print("ok network")
+
+
 def addon(env, run, start):
     """An add-on's component draws, keeps its state, and talks to React both ways."""
     source = ROOT / "test/addon/App.tsx"
@@ -289,6 +366,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         addon(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        network(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)

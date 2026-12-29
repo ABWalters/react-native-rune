@@ -11,7 +11,7 @@ stage_app() {
   mkdir -p "$stage" "$build/tmp"
   export TMPDIR=$build/tmp
 
-  cp "$root/js/metro.config.js" "$stage/"
+  cp "$root/js/metro.config.js" "$root/js/network.js" "$stage/"
   echo "module.exports = { presets: ['module:@react-native/babel-preset'] };" >"$stage/babel.config.js"
   # React Native's CLI looks for these two in the project's package.json.
   cp "$root/package.json" "$stage/package.json"
@@ -24,6 +24,7 @@ stage_app() {
   relative=$(node -p 'const p = require("path"); p.relative(process.argv[1], process.argv[2]).split(p.sep).join("/")' \
     "$stage" "$entry")
 cat >"$stage/index.js" <<EOT
+import './network';
 import { AppRegistry } from 'react-native';
 import App from './$relative';
 

@@ -53,19 +53,6 @@ class Choreographer : public AnimationChoreographer {
 };
 
 // Fetching is left out; requests fail.
-class NoHttpClient : public IHttpClient {
- public:
-  std::unique_ptr<http::IRequestToken> sendRequest(http::NetworkCallbacks &&callbacks,
-                                                   const std::string &, const std::string &,
-                                                   const http::Headers &, const http::Body &,
-                                                   uint32_t, std::optional<std::string>) override {
-    if (callbacks.onResponseComplete) {
-      callbacks.onResponseComplete("Networking is not supported yet", false);
-    }
-    return nullptr;
-  }
-};
-
 void logJavaScript(const std::string &message, unsigned int level) {
   if (level >= ReactNativeLogLevelWarning) fprintf(stderr, "js: %s\n", message.c_str());
 }
@@ -176,9 +163,7 @@ void Runtime::start() {
 
   auto context = std::make_shared<const ContextContainer>();
   const bool dev = !metro_.empty();
-  context->insert(HttpClientFactoryKey,
-                  dev ? devHttpClientFactory()
-                      : HttpClientFactory([] { return std::make_unique<NoHttpClient>(); }));
+  context->insert(HttpClientFactoryKey, httpClientFactory());
   context->insert(WebSocketClientFactoryKey, getWebSocketClientFactory());
 
   auto onError = [](jsi::Runtime &, const JsErrorHandler::ProcessedError &error) {

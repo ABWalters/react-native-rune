@@ -45,8 +45,9 @@ Everything is built into `./build`, or `$RNRUNE_BUILD`.
 
 ## What works
 
-`View`, `Text`, `Pressable`, `ScrollView`, `FlatList`, `Image` (bundled files and `data:` URLs;
-resize modes, `tintColor` and load events), plain `TextInput` (controlled value,
+`View`, `Text`, `Pressable`, `ScrollView`, `FlatList`, `Image` (bundled files, `data:`, `http:` and
+`https:` URLs; resize modes, `tintColor` and load events), `fetch` and `XMLHttpRequest` over HTTP
+and HTTPS (system certificates and proxy variables), plain `TextInput` (controlled value,
 `maxLength`, focus and blur, multi-line, `secureTextEntry`, `editable`, `autoFocus`,
 `onSubmitEditing`, `onKeyPress`, `selection` and `onSelectionChange`), dead keys, Wayland input
 methods (as for Chinese or Japanese), screen reader labels, hints, roles, states, hidden content
@@ -62,13 +63,14 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
 - No animation or multiple windows.
-- Images load from files the app `require`s, `data:` URLs and the development server, not from the
-  network. `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or
-  fail. Images are tested on Linux only. An `Image` inside
-  `Text` does not show.
+- `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or fail,
+  and a source's `headers` are not sent. Images are tested on Linux only. An `Image` inside `Text`
+  does not show.
 - No native modules of your own, so no Expo modules and no existing libraries with native code.
   Components can be added in Rust (below).
-- No networking in the app: `fetch` fails.
+- Networking has no `Blob`, cookies or upload and download progress events, and cannot fetch
+  `data:` or `file:` URLs. `response.url` is the address asked for, not where redirects led.
+  WebSockets work without TLS only: `wss:` does not. Networking is tested on Linux only.
 - Span backgrounds are not drawn, and only one shadow layer is.
 
 ## Add-on components (experimental)
@@ -99,7 +101,8 @@ modules, and each build with add-ons replaces the last one.
 | `host/` | What `ReactCxxPlatform`, React Native's host layer, needs from a platform: components, modules, the mounted view tree, scrolling, touch and text events |
 | `rune/` | The drawing library: draws the tree with Rune and reports input |
 | `null/` | A drawing library that draws nothing, to test the host alone |
-| `js/` | The bundler configuration |
+| `net/` | HTTP and HTTPS, in Rust, for the host and the drawing library |
+| `js/` | The bundler configuration and what goes ahead of the app |
 | `cmake/` | Builds React Native's C++ core, its C++ host layer and Hermes |
 
 The host and a drawing library talk through the small C interface in

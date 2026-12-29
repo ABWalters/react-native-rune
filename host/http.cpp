@@ -1,93 +1,95 @@
 #include "http.h"
 
-#include <boost/asio/ip/tcp.hpp>
-#include <boost/beast/core.hpp>
-#include <boost/beast/http.hpp>
+#include <rn_net.h>
 
 #include <atomic>
-#include <thread>
 
 namespace rnhost {
 namespace {
 
 using namespace facebook::react;
-namespace beast = boost::beast;
-using tcp = boost::asio::ip::tcp;
 
-// A cancelled request runs to its end and then says nothing.
 struct Token : http::IRequestToken {
-  std::shared_ptr<std::atomic_bool> cancelled = std::make_shared<std::atomic_bool>(false);
-  void cancel() noexcept override { *cancelled = true; }
+  uint64_t id;
+  explicit Token(uint64_t id) : id(id) {}
+  void cancel() noexcept override { rnnet_cancel(id); }
 };
 
-struct Response {
-  unsigned status;
-  http::Headers headers;
-  std::string body;
-};
-
-Response fetch(const std::string &method, const std::string &url, const http::Headers &headers,
-               const std::string &body) {
-  constexpr std::string_view kScheme = "http://";
-  if (url.compare(0, kScheme.size(), kScheme) != 0) throw std::runtime_error("not an http URL");
-  auto slash = url.find('/', kScheme.size());
-  auto authority = url.substr(kScheme.size(), slash - kScheme.size());
-  auto target = slash == std::string::npos ? "/" : url.substr(slash);
-  auto colon = authority.rfind(':');
-  auto host = authority.substr(0, colon);
-  auto port = colon == std::string::npos ? "80" : authority.substr(colon + 1);
-
-  boost::asio::io_context io;
-  beast::tcp_stream stream(io);
-  stream.connect(tcp::resolver(io).resolve(host, port));
-  beast::http::request<beast::http::string_body> request{
-      beast::http::string_to_verb(method), target, 11};
-  request.set(beast::http::field::host, authority);
-  for (const auto &[name, value] : headers) request.set(name, value);
-  request.body() = body;
-  request.prepare_payload();
-  beast::http::write(stream, request);
-
-  beast::flat_buffer buffer;
-  beast::http::response_parser<beast::http::string_body> parser;
-  parser.body_limit(boost::none);  // a development bundle is larger than the default 8 MB
-  beast::http::read(stream, buffer, parser);
-
-  auto &message = parser.get();
-  Response response{message.result_int(), {}, std::move(message.body())};
-  for (const auto &field : message) {
-    response.headers.emplace_back(std::string(field.name_string()), std::string(field.value()));
+void deliver(void *context, const rnnet_event *event) {
+  auto *callbacks = static_cast<http::NetworkCallbacks *>(context);
+  if (event->kind == RNNET_RESPONSE) {
+    http::Headers headers;
+    for (size_t i = 0; i < event->header_count; i++) {
+      headers.emplace_back(event->headers[i].name, event->headers[i].value);
+    }
+    if (callbacks->onResponse) callbacks->onResponse(event->status, std::move(headers));
+  } else if (event->kind == RNNET_BODY) {
+    auto body = folly::IOBuf::copyBuffer(event->data, event->len);
+    if (callbacks->sendIncrementalUpdates && callbacks->onBodyIncremental) {
+      callbacks->onBodyIncremental(event->received, event->total, std::move(body));
+    } else if (callbacks->onBody) {
+      callbacks->onBody(std::move(body));
+    }
+  } else {
+    // A cancelled request says no more: React Native has already forgotten it.
+    if (event->status != RNNET_CANCELLED && callbacks->onResponseComplete) {
+      std::string error(reinterpret_cast<const char *>(event->data), event->len);
+      callbacks->onResponseComplete(std::move(error), event->status == RNNET_TIMED_OUT);
+    }
+    delete callbacks;
   }
-  return response;
+}
+
+std::vector<rnnet_pair> pairs(const http::Headers &headers) {
+  std::vector<rnnet_pair> pairs;
+  for (const auto &[name, value] : headers) pairs.push_back({name.c_str(), value.c_str()});
+  return pairs;
 }
 
 class Client : public IHttpClient {
  public:
   std::unique_ptr<http::IRequestToken> sendRequest(
       http::NetworkCallbacks &&callbacks, const std::string &method, const std::string &url,
-      const http::Headers &headers, const http::Body &body, uint32_t,
+      const http::Headers &headers, const http::Body &body, uint32_t timeout,
       std::optional<std::string>) override {
-    auto token = std::make_unique<Token>();
-    std::thread([callbacks = std::move(callbacks), method, url, headers,
-                 text = body.string.value_or(""), cancelled = token->cancelled] {
-      std::string error;
-      try {
-        auto response = fetch(method, url, headers, text);
-        if (*cancelled) return;
-        if (callbacks.onResponse) callbacks.onResponse(response.status, response.headers);
-        if (callbacks.onBody) callbacks.onBody(folly::IOBuf::copyBuffer(response.body));
-      } catch (const std::exception &e) {
-        error = e.what();
+    if (body.blob) {
+      if (callbacks.onResponseComplete) callbacks.onResponseComplete("cannot send a Blob", false);
+      return nullptr;
+    }
+    auto list = pairs(headers);
+    rnnet_request request{};
+    request.method = method.c_str();
+    request.url = url.c_str();
+    request.headers = list.data();
+    request.header_count = list.size();
+    request.timeout_ms = timeout;
+    request.incremental = callbacks.sendIncrementalUpdates;
+    std::vector<std::vector<rnnet_pair>> partHeaders;
+    std::vector<rnnet_part> parts;
+    if (body.formData) {
+      partHeaders.reserve(body.formData->size());
+      for (const auto &field : *body.formData) {
+        const auto &own = partHeaders.emplace_back(pairs(field.headers));
+        parts.push_back({field.fieldName.c_str(), own.data(), own.size(),
+                         field.string ? field.string->c_str() : nullptr,
+                         field.uri ? field.uri->c_str() : nullptr});
       }
-      if (!*cancelled && callbacks.onResponseComplete) callbacks.onResponseComplete(error, false);
-    }).detach();
-    return token;
+      request.parts = parts.data();
+      request.part_count = parts.size();
+    } else if (body.base64) {
+      request.base64 = body.base64->c_str();
+    } else if (body.string) {
+      request.body = reinterpret_cast<const uint8_t *>(body.string->data());
+      request.body_len = body.string->size();
+    }
+    auto *context = new http::NetworkCallbacks(std::move(callbacks));
+    return std::make_unique<Token>(rnnet_send(&request, deliver, context));
   }
 };
 
 }  // namespace
 
-HttpClientFactory devHttpClientFactory() {
+HttpClientFactory httpClientFactory() {
   return [] { return std::make_unique<Client>(); };
 }
 
