@@ -29,6 +29,8 @@ async function requests() {
     xhr.send();
   });
   say(`words ${await (await fetch('SERVER/words')).text()}`);
+  const broken = await (await fetch('SERVER/broken')).text();
+  say(`broken ${Array.from(broken, c => c.codePointAt(0)!.toString(16)).join(' ')}`);
   const data = new FormData();
   data.append('a field', 'value');
   data.append('file', { uri: 'FILE', name: 'a.txt', type: 'text/plain' } as any);

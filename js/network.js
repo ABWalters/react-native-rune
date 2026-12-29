@@ -23,16 +23,31 @@ const decode = bytes => {
   let at = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
   while (at < bytes.length) {
     const first = bytes[at++];
-    let more = first >= 0xf0 ? 3 : first >= 0xe0 ? 2 : first >= 0xc0 ? 1 : 0;
-    let point = more ? first & (0x3f >> more) : first < 0x80 ? first : 0xfffd;
+    let more = 0;
+    let point = first < 0x80 ? first : 0xfffd;
+    // The range of the byte after the first: narrower for some, to refuse overlong forms,
+    // surrogates and numbers past the last character.
+    let low = 0x80;
+    let high = 0xbf;
+    if (first >= 0xc2 && first <= 0xf4) {
+      more = first >= 0xf0 ? 3 : first >= 0xe0 ? 2 : 1;
+      point = first & (0x3f >> more);
+      if (first === 0xe0) low = 0xa0;
+      if (first === 0xed) high = 0x9f;
+      if (first === 0xf0) low = 0x90;
+      if (first === 0xf4) high = 0x8f;
+    }
     for (; more > 0; more--) {
-      if ((bytes[at] & 0xc0) !== 0x80) {
+      // The byte that does not fit is left, to be read on its own.
+      if (!(bytes[at] >= low && bytes[at] <= high)) {
         point = 0xfffd;
         break;
       }
       point = (point << 6) | (bytes[at++] & 0x3f);
+      low = 0x80;
+      high = 0xbf;
     }
-    points.push(point <= 0x10ffff ? point : 0xfffd);
+    points.push(point);
     if (points.length === 8192) flush();
   }
   flush();

@@ -244,6 +244,9 @@ class Server(http.server.BaseHTTPRequestHandler):
                         X_Test="yes")
         elif self.path == "/words":
             self.answer("é€😀".encode(), X_Test="yes")
+        elif self.path == "/broken":
+            # An overlong "/", a surrogate, a character cut short, then "a".
+            self.answer(b"\xc0\xaf\xed\xa0\x80\xe2\x82a")
         elif self.path == "/bytes":
             self.answer(bytes([0, 255, 128, 10]))
         elif self.path == "/moved":
@@ -290,6 +293,7 @@ def network(env, run, start):
     shows, said = expect(env, log)
     for line in ["json 200 héllo yes", "moved héllo", "bytes 0,255,128,10", "missing 404 false",
                  "post a text/plain sent é", "xhr é€😀 yes", "words é€😀",
+                 "broken fffd fffd fffd fffd fffd fffd 61",
                  "form b multipart/form-data form", "aborted AbortError",
                  "timed out", "refused TypeError", "image 2x2"]:
         said(f"network: {line}")
