@@ -6,8 +6,12 @@ mod ffi;
 mod utf8;
 
 use std::collections::HashMap;
+use std::future::{Future, poll_fn};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::pin::pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, mpsc};
+use std::task::Poll;
 use std::time::Duration;
 
 use tokio::sync::oneshot;
@@ -46,9 +50,9 @@ pub enum Failure {
 
 struct Net {
     runtime: tokio::runtime::Runtime,
-    client: reqwest::Client,
+    client: Result<reqwest::Client, String>,
     /// For servers on this machine, as Metro is: a proxy could not reach them.
-    local: reqwest::Client,
+    local: Result<reqwest::Client, String>,
     running: Mutex<HashMap<u64, oneshot::Sender<()>>>,
     next: AtomicU64,
 }
@@ -58,12 +62,28 @@ static NET: LazyLock<Net> = LazyLock::new(|| {
     runtime.worker_threads(1).enable_all();
     Net {
         runtime: runtime.build().expect("networking runtime"),
-        client: reqwest::Client::new(),
-        local: reqwest::Client::builder().no_proxy().build().expect("networking client"),
+        // These fail on a machine with no certificates to trust: each request then says so.
+        client: client(reqwest::Client::builder()),
+        local: client(reqwest::Client::builder().no_proxy()),
         running: Mutex::default(),
         next: AtomicU64::new(1),
     }
 });
+
+fn client(builder: reqwest::ClientBuilder) -> Result<reqwest::Client, String> {
+    builder.build().map_err(|e| describe(&e))
+}
+
+/// The cause says what went wrong; the outer error only that something did.
+fn describe(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut cause = error.source();
+    while let Some(error) = cause {
+        text = format!("{text}: {error}");
+        cause = error.source();
+    }
+    text
+}
 
 /// Starts a request. `on_event` is called on the networking thread, so it must not block.
 pub fn send(request: Request, mut on_event: impl FnMut(Event) + Send + 'static) -> u64 {
@@ -73,7 +93,7 @@ pub fn send(request: Request, mut on_event: impl FnMut(Event) + Send + 'static) 
     NET.runtime.spawn(async move {
         let timeout = request.timeout;
         let work = async {
-            let run = run(request, &mut on_event);
+            let run = contained(run(request, &mut on_event));
             match timeout {
                 Some(limit) => match tokio::time::timeout(limit, run).await {
                     Ok(done) => done,
@@ -97,20 +117,22 @@ pub fn cancel(id: u64) {
     NET.running.lock().expect("requests").remove(&id);
 }
 
+/// A panic fails the request: it would otherwise never be `Done`.
+async fn contained(work: impl Future<Output = Result<(), Failure>>) -> Result<(), Failure> {
+    let mut work = pin!(work);
+    poll_fn(|context| {
+        catch_unwind(AssertUnwindSafe(|| work.as_mut().poll(context)))
+            .unwrap_or_else(|_| Poll::Ready(Err(Failure::Error("networking failed".into()))))
+    })
+    .await
+}
+
 async fn run(request: Request, on_event: &mut impl FnMut(Event)) -> Result<(), Failure> {
-    let failed = |e: &dyn std::error::Error| {
-        // The cause says what went wrong; the outer error only that something did.
-        let mut text = e.to_string();
-        let mut cause = e.source();
-        while let Some(e) = cause {
-            text = format!("{text}: {e}");
-            cause = e.source();
-        }
-        Failure::Error(text)
-    };
+    let failed = |e: &dyn std::error::Error| Failure::Error(describe(e));
     let url = reqwest::Url::parse(&request.url).map_err(|e| failed(&e))?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     let client = if local { &NET.local } else { &NET.client };
+    let client = client.as_ref().map_err(|e| Failure::Error(e.clone()))?;
     let method = reqwest::Method::from_bytes(request.method.as_bytes()).map_err(|e| failed(&e))?;
     let builder = client.request(method, url);
     let builder = request.body.put(builder, request.headers).await.map_err(Failure::Error)?;

@@ -25,7 +25,10 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), {
         ? { ...context, originModulePath: path.join(root, 'package.json') }
         : context;
       // The host's networking module is the C++ one, which speaks Android's JavaScript.
-      const wanted = /(^|\/)RCTNetworking$/.test(name) ? `${name}.android` : name;
+      const theirs = context.originModulePath.startsWith(
+        path.join(modules, 'react-native') + path.sep,
+      );
+      const wanted = theirs && /\/RCTNetworking$/.test(name) ? `${name}.android` : name;
       return context.resolveRequest(from, wanted, platform);
     },
   },

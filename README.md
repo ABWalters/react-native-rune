@@ -70,7 +70,8 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   Components can be added in Rust (below).
 - Networking has no `Blob`, cookies or upload and download progress events, and cannot fetch
   `data:` or `file:` URLs. `response.url` is the address asked for, not where redirects led.
-  WebSockets work without TLS only: `wss:` does not. Networking is tested on Linux only.
+  WebSockets work without TLS only: `wss:` does not. A redirect between this machine and
+  another keeps the first address's choice about the proxy. Networking is tested on Linux only.
 - Span backgrounds are not drawn, and only one shadow layer is.
 
 ## Add-on components (experimental)

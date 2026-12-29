@@ -123,6 +123,7 @@ jobs:
       - run: cargo build --release --locked --manifest-path rune/Cargo.toml
         env:
           CARGO_TARGET_DIR: build/rune
+          AWS_LC_SYS_PREBUILT_NASM: 1
       # What a Visual Studio prompt has: Hermes needs Microsoft's assembler and linker.
       - name: Visual Studio environment
         shell: pwsh

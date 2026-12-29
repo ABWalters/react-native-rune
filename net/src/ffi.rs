@@ -20,6 +20,7 @@ pub struct RawPart {
     headers: *const Pair,
     header_count: usize,
     text: *const c_char,
+    text_len: usize,
     uri: *const c_char,
 }
 
@@ -97,13 +98,16 @@ pub unsafe extern "C" fn rnnet_send(
             let parts = list(raw.parts, raw.part_count).iter().map(|p| Part {
                 name: text(p.name).unwrap_or_default(),
                 headers: pairs(p.headers, p.header_count),
-                text: text(p.text),
+                // With its length: a field may hold a NUL.
+                text: (!p.text.is_null()).then(|| {
+                    String::from_utf8_lossy(list(p.text.cast::<u8>(), p.text_len)).into_owned()
+                }),
                 uri: text(p.uri),
             });
             Body::Form(parts.collect())
         } else if let Some(encoded) = text(raw.base64) {
             let decoded = base64::engine::general_purpose::STANDARD.decode(encoded);
-            Body::Bytes(decoded.unwrap_or_default())
+            decoded.map_or_else(|e| Body::Invalid(format!("bad base64 body: {e}")), Body::Bytes)
         } else if !raw.body.is_null() {
             Body::Bytes(list(raw.body, raw.body_len).to_vec())
         } else {

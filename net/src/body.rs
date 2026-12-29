@@ -8,6 +8,8 @@ pub enum Body {
     None,
     Bytes(Vec<u8>),
     Form(Vec<Part>),
+    /// Could not be read; why.
+    Invalid(String),
 }
 
 /// One field of a form: text, or the file at `uri` (a path or a `file:` URL).
@@ -28,17 +30,20 @@ impl Body {
         for (name, value) in headers {
             let bad = || format!("bad header {name}");
             let key = HeaderName::from_bytes(name.as_bytes()).map_err(|_| bad())?;
-            map.append(key, HeaderValue::from_str(&value).map_err(|_| bad())?);
+            map.append(key, HeaderValue::from_bytes(value.as_bytes()).map_err(|_| bad())?);
         }
         Ok(match self {
             Body::None => builder.headers(map),
+            Body::Invalid(why) => return Err(why),
             Body::Bytes(bytes) => builder.headers(map).body(bytes),
             Body::Form(parts) => {
                 // The form names its own boundary.
                 map.remove(CONTENT_TYPE);
-                let mut form = Form::new();
+                // Names go as they are, as Android sends them, not as `name*=`.
+                let mut form = Form::new().percent_encode_noop();
                 for part in parts {
                     let (name, part) = part.read().await?;
+                    let name = name.replace('"', "%22").replace('\r', "%0D").replace('\n', "%0A");
                     form = form.part(name, part);
                 }
                 builder.headers(map).multipart(form)
@@ -62,9 +67,14 @@ impl Part {
                     _ => Some(uri.into()),
                 };
                 let path = path.ok_or_else(|| format!("cannot send {uri}"))?;
-                let read = tokio::task::spawn_blocking(move || std::fs::read(path)).await;
-                let bytes = read.map_err(|e| e.to_string())?.map_err(|e| format!("{uri}: {e}"))?;
-                FormPart::bytes(bytes)
+                let failed = |e: std::io::Error| format!("{uri}: {e}");
+                // Not a pipe or a device, which may never end; and streamed, however large.
+                let about = tokio::fs::metadata(&path).await.map_err(failed)?;
+                if !about.is_file() {
+                    return Err(format!("{uri} is not a file"));
+                }
+                let file = tokio::fs::File::open(&path).await.map_err(failed)?;
+                FormPart::stream_with_length(file, about.len())
             }
             (None, None) => return Err(format!("form field {} is empty", self.name)),
         };

@@ -2,7 +2,7 @@
 
 #include <rn_net.h>
 
-#include <atomic>
+#include <cstdio>
 
 namespace rnhost {
 namespace {
@@ -15,7 +15,7 @@ struct Token : http::IRequestToken {
   void cancel() noexcept override { rnnet_cancel(id); }
 };
 
-void deliver(void *context, const rnnet_event *event) {
+void handle(void *context, const rnnet_event *event) {
   auto *callbacks = static_cast<http::NetworkCallbacks *>(context);
   if (event->kind == RNNET_RESPONSE) {
     http::Headers headers;
@@ -37,6 +37,15 @@ void deliver(void *context, const rnnet_event *event) {
       callbacks->onResponseComplete(std::move(error), event->status == RNNET_TIMED_OUT);
     }
     delete callbacks;
+  }
+}
+
+// No exception may reach Rust, which calls this.
+void deliver(void *context, const rnnet_event *event) noexcept {
+  try {
+    handle(context, event);
+  } catch (const std::exception &e) {
+    fprintf(stderr, "networking: %s\n", e.what());
   }
 }
 
@@ -72,6 +81,7 @@ class Client : public IHttpClient {
         const auto &own = partHeaders.emplace_back(pairs(field.headers));
         parts.push_back({field.fieldName.c_str(), own.data(), own.size(),
                          field.string ? field.string->c_str() : nullptr,
+                         field.string ? field.string->size() : 0,
                          field.uri ? field.uri->c_str() : nullptr});
       }
       request.parts = parts.data();

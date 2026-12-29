@@ -263,7 +263,9 @@ class Server(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         kind = self.headers["Content-Type"].split(";")[0]
         if kind == "multipart/form-data":
-            body = b"form" if b'name="field"\r\n\r\nvalue' in body else body
+            sent = (b'name="a field"\r\n\r\nvalue' in body
+                    and b'filename="a.txt"' in body and b"\r\n\r\nfrom a file\r\n" in body)
+            body = b"form" if sent else body
         self.answer(f"{self.headers['X-Sent']} {kind} ".encode() + body)
 
 
@@ -273,7 +275,9 @@ def network(env, run, start):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     address = f"http://127.0.0.1:{server.server_port}"
     source = run / "network.tsx"
+    (run / "a.txt").write_text("from a file")
     text = (ROOT / "test/network/App.tsx").read_text().replace("SERVER", address)
+    text = text.replace("FILE", (run / "a.txt").as_uri())
     entry = ROOT / "test/network/.App.tsx"
     entry.write_text(text)
     try:

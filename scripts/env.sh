@@ -7,6 +7,8 @@ esac
 root=$(absolute "$(dirname "${BASH_SOURCE[0]}")/..")
 mkdir -p "${RNRUNE_BUILD:-$root/build}"
 build=$(absolute "${RNRUNE_BUILD:-$root/build}")
+# The TLS library's assembly, built already: Windows then needs no NASM.
+export AWS_LC_SYS_PREBUILT_NASM=1
 # How a shared library's file name starts and ends.
 case $(uname -s) in
   Darwin) dylib=dylib libprefix=lib ;;

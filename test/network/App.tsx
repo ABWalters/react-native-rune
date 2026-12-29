@@ -30,7 +30,8 @@ async function requests() {
   });
   say(`words ${await (await fetch('SERVER/words')).text()}`);
   const data = new FormData();
-  data.append('field', 'value');
+  data.append('a field', 'value');
+  data.append('file', { uri: 'FILE', name: 'a.txt', type: 'text/plain' } as any);
   const form = await fetch('SERVER/echo', { method: 'POST', headers: { 'X-Sent': 'b' }, body: data });
   say(`form ${await form.text()}`);
 

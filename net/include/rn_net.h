@@ -15,7 +15,9 @@ struct rnnet_part {
   const char *name;
   const rnnet_pair *headers;
   size_t header_count;
-  const char *text, *uri;
+  const char *text;
+  size_t text_len;
+  const char *uri;
 };
 
 struct rnnet_request {

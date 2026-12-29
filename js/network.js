@@ -7,7 +7,7 @@ const setResponseHeaders = XMLHttpRequest.prototype.setResponseHeaders;
 XMLHttpRequest.prototype.setResponseHeaders = function (headers) {
   const byName = {};
   for (const [name, value] of headers ?? []) {
-    byName[name] = name in byName ? `${byName[name]}, ${value}` : value;
+    byName[name] = Object.prototype.hasOwnProperty.call(byName, name) ? `${byName[name]}, ${value}` : value;
   }
   setResponseHeaders.call(this, byName);
 };
@@ -15,6 +15,11 @@ XMLHttpRequest.prototype.setResponseHeaders = function (headers) {
 // Without a native Blob, fetch reads a response's text one byte a character. It is UTF-8.
 const decode = bytes => {
   let text = '';
+  const points = [];
+  const flush = () => {
+    text += String.fromCodePoint(...points);
+    points.length = 0;
+  };
   let at = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
   while (at < bytes.length) {
     const first = bytes[at++];
@@ -27,8 +32,10 @@ const decode = bytes => {
       }
       point = (point << 6) | (bytes[at++] & 0x3f);
     }
-    text += String.fromCodePoint(point <= 0x10ffff ? point : 0xfffd);
+    points.push(point <= 0x10ffff ? point : 0xfffd);
+    if (points.length === 8192) flush();
   }
+  flush();
   return text;
 };
 for (const { prototype } of [Request, Response]) {
