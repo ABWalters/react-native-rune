@@ -167,6 +167,12 @@ def expect(env, log):
     return shows, said
 
 
+def output(run, *settings):
+    sway = next(run.glob("sway-ipc.*.sock"))
+    subprocess.run(["swaymsg", "-q", "-s", sway, "output", "HEADLESS-1", *settings], check=True,
+                   timeout=10)
+
+
 def images(env, run, start):
     """<Image> loads bundled and inline files, draws them as its resize mode says, and reports."""
     log = run / "images.log"
@@ -189,9 +195,26 @@ def images(env, run, start):
     shows("a source's scale", 50, 250, (0, 255, 0))
     shows("around the scaled source", 10, 250, white)
     shows("a changed source", 150, 250, blue)
+    shows("the file for this screen's scale", 250, 250, (255, 255, 0))
+    said("images: ratio=1")
     for line in ("images: swap 8x8", "images: swap 40x20", "images: started", "images: loaded 8x8", "images: ended", "images: failed"):
         said(line)
     print("ok images")
+
+
+def dense_screen(env, run, start):
+    """On a screen with two pixels a point, the app knows, and `@2x` files are picked."""
+    log = run / "dense.log"
+    output(run, "resolution", "800x800", "scale", "2")
+    start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
+           bundle("test/images/App.tsx"), "--size", "400x400"],
+          {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+    shows, said = expect(env, log)
+    shows("the @2x file", 500, 500, (255, 0, 255))
+    shows("points twice as large", 190, 100, (0, 0, 255))
+    said("images: ratio=2")
+    output(run, "resolution", "400x400", "scale", "1")
+    print("ok dense screen")
 
 
 def addon(env, run, start):
@@ -260,6 +283,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         images(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        dense_screen(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         addon(env, run, start)

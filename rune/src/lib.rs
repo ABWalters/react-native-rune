@@ -63,7 +63,8 @@ impl Field {
 pub struct State {
     pub fields: HashMap<i32, Field>,
     pub images: images::Images,
-    started: bool,
+    /// What the host was last told: the window's size in points and the screen's scale.
+    window: [f32; 3],
 }
 
 fn callbacks() -> Callbacks {
@@ -140,11 +141,13 @@ pub fn edited(s: &mut State, tag: i32) {
 
 fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
     let cb = callbacks();
-    if !s.started {
-        s.started = true;
-        let (w, h) = *SIZE.get().expect("size");
-        // SAFETY: as above.
-        unsafe { (cb.resize)(cb.ctx, (w as f32 * UNIT) as i32, (h as f32 * UNIT) as i32, 1.0) };
+    // A window can move to a screen of another scale and keep its size.
+    if s.window[2] != tx.scale() {
+        let [w, h] = match s.window {
+            [_, _, 0.0] => SIZE.get().map(|&(w, h)| [w as f32, h as f32]).expect("size"),
+            [w, h, _] => [w, h],
+        };
+        resize(s, w, h, tx.scale());
     }
     if WOKEN.swap(false, Ordering::AcqRel) {
         // SAFETY: as above.
@@ -188,6 +191,14 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
         unsafe { (cb.selection)(cb.ctx, tag, start as u32, end as u32) };
     }
     settle(s, tx) || redraw
+}
+
+/// Tells the host the window's size and the screen's scale.
+pub fn resize(s: &mut State, w: f32, h: f32, scale: f32) {
+    s.window = [w, h, scale];
+    let cb = callbacks();
+    // SAFETY: the host's callback, on the drawing thread.
+    unsafe { (cb.resize)(cb.ctx, (w * UNIT) as i32, (h * UNIT) as i32, scale) };
 }
 
 fn render(s: &State, _: &mut Cx<State>) -> El {

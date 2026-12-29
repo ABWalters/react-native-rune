@@ -43,7 +43,8 @@ void onResize(void *ctx, int32_t width, int32_t height, float scale) {
     app.screen = screen;
     app.runtime = std::make_unique<Runtime>(app.bundle, app.metro, app.screen, app.mounting);
     app.runtime->start();
-  } else if (screen.width != app.screen.width || screen.height != app.screen.height) {
+  } else if (screen.width != app.screen.width || screen.height != app.screen.height ||
+             screen.scale != app.screen.scale) {
     app.screen = screen;
     app.runtime->resize(screen);
   }
