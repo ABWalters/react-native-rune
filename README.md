@@ -65,7 +65,7 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - Images load from files the app `require`s, `data:` URLs and the development server, not from the
   network. `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or
   fail. Images are tested on Linux only. An `Image` inside
-  `Text` does not show. The screen's scale is taken to be 1, so `@2x` files are not picked.
+  `Text` does not show.
 - No native modules of your own, so no Expo modules and no existing libraries with native code.
   Components can be added in Rust (below).
 - No networking in the app: `fetch` fails.

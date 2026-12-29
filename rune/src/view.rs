@@ -12,7 +12,7 @@ use rune::{
 
 use crate::a11y;
 use crate::scene::*;
-use crate::{MONO, SANS, State, callbacks, edited, settle, watch_selection};
+use crate::{MONO, SANS, State, callbacks, edited, resize, settle, watch_selection};
 
 pub fn key(tag: i32) -> String {
     format!("n{tag}")
@@ -394,9 +394,7 @@ pub fn build(scene: &Scene, s: &State) -> El {
         .w_full()
         .h_full()
         .on_layout_tx(|s: &mut State, [_, _, w, h]: [f32; 4], tx: &mut Tx| {
-            let cb = callbacks();
-            // SAFETY: the host's callback, on the drawing thread.
-            unsafe { (cb.resize)(cb.ctx, (w * UNIT) as i32, (h * UNIT) as i32, 1.0) };
+            resize(s, w, h, tx.scale());
             settle(s, tx);
         })
         .on_wheel(|s: &mut State, e: WheelEvent, tx: &mut Tx| {

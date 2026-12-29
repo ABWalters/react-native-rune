@@ -1,6 +1,6 @@
 // <Image> from each kind of source and in each resize mode, for test/smoke.py.
 import { useState } from 'react';
-import { Image, View, type ImageResizeMode } from 'react-native';
+import { Image, PixelRatio, View, type ImageResizeMode } from 'react-native';
 
 const blue = require('./blue.png');
 const green = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEElEQVR4nGNg+M+AHQ0tCQDpMD/B9YBzjgAAAABJRU5ErkJggg==';
@@ -12,6 +12,7 @@ function Blue({ mode, tint }: { mode: ImageResizeMode; tint?: string }) {
 
 export default function App() {
   const [swapped, setSwapped] = useState(false);
+  console.warn(`images: ratio=${PixelRatio.get()}`);
   return (
     <View>
       <View style={{ flexDirection: 'row' }}>
@@ -48,6 +49,7 @@ export default function App() {
             setSwapped(true);
           }}
         />
+        <Image source={require('./ratio.png')} style={box} />
       </View>
     </View>
   );
