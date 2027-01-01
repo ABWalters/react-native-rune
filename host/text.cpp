@@ -48,7 +48,7 @@ static std::string transformed(std::string s, std::optional<TextTransform> trans
 }
 
 void encodeText(Batch &batch, const AttributedString &text, const ParagraphAttributes &paragraph,
-                float left, float top, float right, float bottom) {
+                float left, float top, float right, float bottom, bool selectable) {
   uint32_t align = 0, runs = 0;
   for (const auto &fragment : text.getFragments()) {
     if (fragment.isAttachment()) continue;
@@ -57,11 +57,15 @@ void encodeText(Batch &batch, const AttributedString &text, const ParagraphAttri
       align = a == TextAlignment::Center ? 1 : a == TextAlignment::Right ? 2 : 0;
     }
   }
-  batch.words.insert(
-      batch.words.end(),
-      {align, static_cast<uint32_t>(std::max(paragraph.maximumNumberOfLines, 0)),
-       paragraph.ellipsizeMode == EllipsizeMode::Clip ? 0u : 1u, units(left), units(top),
-       units(right), units(bottom), runs});
+  auto mode = paragraph.ellipsizeMode;
+  uint32_t ellipsis = mode == EllipsizeMode::Clip     ? 0
+                      : mode == EllipsizeMode::Head   ? 2
+                      : mode == EllipsizeMode::Middle ? 3
+                                                      : 1;
+  batch.words.insert(batch.words.end(),
+                     {align, static_cast<uint32_t>(std::max(paragraph.maximumNumberOfLines, 0)),
+                      ellipsis, units(left), units(top), units(right), units(bottom), runs,
+                      selectable ? 1u : 0u});
   for (const auto &fragment : text.getFragments()) {
     if (fragment.isAttachment()) continue;
     const auto &a = fragment.textAttributes;
@@ -85,6 +89,13 @@ void encodeText(Batch &batch, const AttributedString &text, const ParagraphAttri
          units(std::isnan(a.letterSpacing) ? 0 : a.letterSpacing),
          static_cast<uint32_t>(fontWeightOf(a)), static_cast<uint32_t>(fontFamilyOf(a)), style});
     batch.string(transformed(fragment.string, a.textTransform));
+    uint32_t shadow = a.textShadowColor ? argb(a.textShadowColor) : 0;
+    auto offset = a.textShadowOffset.value_or(Size{});
+    float radius = std::isnan(a.textShadowRadius) ? 0 : a.textShadowRadius;
+    batch.words.insert(
+        batch.words.end(),
+        {a.textDecorationColor ? argb(a.textDecorationColor) : color, shadow, units(offset.width),
+         units(offset.height), units(radius)});
   }
 }
 

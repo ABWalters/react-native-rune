@@ -65,13 +65,14 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - `LayoutAnimation` does nothing: changes happen at once.
 - Animations and `requestAnimationFrame` run at 60 Hz on every screen: Rune tells apps neither
   the screen's refresh rate nor when it refreshes.
-- With no GPU (software rendering, as in some virtual machines), scale and rotation are not
-  drawn: Rune's CPU renderer leaves them out. Set `RUNE_CPU_FIRST=0` to draw with the GPU stack.
+- With no GPU (software rendering, as in some virtual machines), scale, rotation and text shadows
+  are not drawn: Rune's CPU renderer leaves them out. Set `RUNE_CPU_FIRST=0` to draw with the GPU
+  stack.
 - 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened, and `backfaceVisibility` is
   ignored. A scaled or rotated view's touch coordinates and measurements ignore the scale and
   rotation.
-- No multiple windows. A `Modal` covers the app's window: it appears without animation, no key
-  calls its `onRequestClose`, and Tab can still reach fields behind it.
+- No multiple windows. A `Modal` covers the app's window: it appears without animation, and no key
+  calls its `onRequestClose`.
 - `Linking` opens URLs with the desktop's program for them. An app is not told of links opened
   from outside, and on macOS and Windows `canOpenURL` only knows of `http`, `https` and `mailto`.
 - `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or fail,
@@ -83,7 +84,8 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `data:` or `file:` URLs. `response.url` is the address asked for, not where redirects led.
   WebSockets work without TLS only: `wss:` does not. A redirect between this machine and
   another keeps the first address's choice about the proxy. Networking is tested on Linux only.
-- Span backgrounds are not drawn, and only one shadow layer is.
+- A view draws only one shadow layer. Text takes its shadow from its first span. Custom fonts
+  are not loaded, and `onPress` on a span inside `Text` does nothing.
 
 ## Add-on components (experimental)
 

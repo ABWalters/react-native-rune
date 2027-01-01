@@ -60,7 +60,7 @@ struct Batch {
 // Appends the text block of `text` (see backend.h).
 void encodeText(Batch &batch, const facebook::react::AttributedString &text,
                 const facebook::react::ParagraphAttributes &paragraph, float insetLeft,
-                float insetTop, float insetRight, float insetBottom);
+                float insetTop, float insetRight, float insetBottom, bool selectable = false);
 
 uint32_t argb(const facebook::react::SharedColor &color);
 int fontWeightOf(const facebook::react::TextAttributes &attributes);

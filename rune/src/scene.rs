@@ -42,8 +42,8 @@ const SUBMITS: u32 = 8;
 const BLURS: u32 = 16;
 const AUTOFOCUS: u32 = 32;
 
-const RUN_WORDS: usize = 10;
-const TEXT_HEADER_WORDS: usize = 8;
+const RUN_WORDS: usize = 15;
+const TEXT_HEADER_WORDS: usize = 9;
 
 #[derive(Clone, Default)]
 pub struct Boxed {
@@ -75,6 +75,14 @@ pub struct Run {
     pub weight: f32,
     pub mono: bool,
     pub style: u32,
+    /// Behind the text; transparent for none.
+    pub background: u32,
+    /// Of underlines and strike-throughs.
+    pub line_colour: u32,
+    /// Transparent for none.
+    pub shadow: u32,
+    /// Offset x, y and blur.
+    pub shadow_shape: [f32; 3],
     /// Bytes of `Text::content`.
     pub start: usize,
     pub end: usize,
@@ -84,6 +92,9 @@ pub struct Run {
 pub struct Text {
     pub align: u32,
     pub max_lines: u32,
+    /// Where an overflowing line is cut: 0 clipped, 1 at the end, 2 the start, 3 the middle.
+    pub ellipsis: u32,
+    pub selectable: bool,
     /// Left, top, right, bottom.
     pub inset: [f32; 4],
     pub content: String,
@@ -181,8 +192,14 @@ fn string(blob: &[u8], offset: u32, len: u32) -> &str {
 
 /// A text block: the payload of a TEXT op after its tag, also what `measure` receives.
 pub fn text_block(words: &[u32], blob: &[u8]) -> Text {
-    let mut text =
-        Text { align: words[0], max_lines: words[1], inset: four(&words[3..]), ..Text::default() };
+    let mut text = Text {
+        align: words[0],
+        max_lines: words[1],
+        ellipsis: words[2],
+        selectable: words[8] != 0,
+        inset: four(&words[3..]),
+        ..Text::default()
+    };
     let (runs, _) = words[TEXT_HEADER_WORDS..].as_chunks::<RUN_WORDS>();
     for run in runs.iter().take(words[7] as usize) {
         let start = text.content.len();
@@ -195,6 +212,10 @@ pub fn text_block(words: &[u32], blob: &[u8]) -> Text {
             weight: run[5] as f32,
             mono: run[6] == 1,
             style: run[7],
+            background: run[1],
+            line_colour: run[10],
+            shadow: run[11],
+            shadow_shape: [points(run[12]), points(run[13]), points(run[14])],
             start,
             end: text.content.len(),
         });

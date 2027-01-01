@@ -8,6 +8,7 @@
 #include <react/renderer/components/image/ImageState.h>
 #include <react/renderer/components/iostextinput/TextInputProps.h>
 #include <react/renderer/components/scrollview/ScrollViewShadowNode.h>
+#include <react/renderer/components/text/ParagraphProps.h>
 #include <react/renderer/components/text/ParagraphState.h>
 #include <react/renderer/components/textinput/TextInputState.h>
 #include <react/renderer/components/view/ViewEventEmitter.h>
@@ -149,8 +150,10 @@ void Mounting::encode(Batch &batch, Node &node) {
     auto at = batch.begin(RN_TEXT);
     batch.words.push_back(view.tag);
     const auto &insets = metrics.contentInsets;
-    encodeText(batch, data.attributedString, data.paragraphAttributes, insets.left, insets.top,
-               insets.right, insets.bottom);
+    const auto &props = static_cast<const ParagraphProps &>(*view.props);
+    // The state's paragraph attributes only follow a change of words or size: use the props'.
+    encodeText(batch, data.attributedString, props.paragraphAttributes, insets.left, insets.top,
+               insets.right, insets.bottom, props.isSelectable);
     batch.end(at);
   }
   if (node.kind == RN_KIND_INPUT) encodeInput(batch, node);

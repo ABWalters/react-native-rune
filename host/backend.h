@@ -77,10 +77,12 @@ enum {
 };
 
 /* A text block: align (0 left, 1 centre, 2 right), line limit (0 none), ellipsize (0 clip,
- * 1 tail), inset left, top, right, bottom, run count, then per run RN_RUN_WORDS: colour,
+ * 1 tail, 2 head, 3 middle), inset left, top, right, bottom, run count, selectable (0 or 1), then
+ * per run RN_RUN_WORDS: colour,
  * background, size, line height (0: the font's), letter spacing, weight (100..900),
- * family (0 sans, 1 monospace), style (1 italic, 2 underline, 4 strike-through), offset, length. */
-enum { RN_TEXT_HEADER_WORDS = 8, RN_RUN_WORDS = 10 };
+ * family (0 sans, 1 monospace), style (1 italic, 2 underline, 4 strike-through), offset, length,
+ * line colour, shadow colour (0: none), shadow offset x, y, shadow radius. */
+enum { RN_TEXT_HEADER_WORDS = 9, RN_RUN_WORDS = 15 };
 
 /* RN_INPUT: value offset, length, placeholder offset, length, placeholder colour, colour, size,
  * weight, family, flags (RN_INPUT_*), inset left, top, right, bottom,

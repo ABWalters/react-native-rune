@@ -441,6 +441,41 @@ def controls(env, run, start):
     print("ok controls")
 
 
+def text_styles(env, run, start):
+    """Lines through text, colour behind and under it, and where a long line is cut."""
+    log = run / "text.log"
+    start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
+           bundle("test/text/App.tsx"), "--size", "400x400"],
+          # Rune's CPU renderer, its choice with no GPU, draws no text shadows.
+          {**env, "RNRUNE_FONTS": str(BUILD / "fonts"), "RUNE_CPU_FIRST": "0"}, log)
+    shows, said = expect(env, log)
+    shows("the text screen", 70, 325, (255, 0, 0))
+
+    def holds(what, colour, *area):
+        wanted = bytes(colour)
+        wait_for(what, lambda: any(wanted == row[i:i + 3] for row in region(env, *area)
+                                   for i in range(0, len(row), 3)), log, seconds=5)
+
+    holds("the line through", (0, 0, 255), 20, 20, 150, 32)
+    holds("the colour behind a span", (0, 255, 0), 20, 70, 60, 30)
+    holds("the shadow", (255, 0, 255), 20, 160, 150, 32)
+
+    def long_line():
+        time.sleep(0.5)
+        return region(env, 20, 220, 220, 32)
+
+    pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
+    seen = [long_line()]
+    for mode in ("head", "middle", "clip"):
+        pointer.click(70, 325)
+        said(f"text: {mode}")
+        drawn = long_line()
+        if drawn in seen:
+            sys.exit(f"ellipsizeMode {mode} draws like another")
+        seen.append(drawn)
+    print("ok text styles")
+
+
 def window(app, idle, run):
     """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
@@ -496,6 +531,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         controls(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        text_styles(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)

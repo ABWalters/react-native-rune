@@ -90,7 +90,7 @@ pub unsafe extern "C" fn rn_backend_measure(
 ) {
     // SAFETY: the caller's contract.
     let (words, blob) = unsafe { (slice(words, nwords), slice(blob, len)) };
-    let max = (max_width >= 0).then(|| max_width as f32 / UNIT);
+    let max = (max_width >= 0).then_some(max_width as f32 / UNIT);
     let (w, h) = view::measure(&text_block(words, blob), max);
     // SAFETY: the caller's contract.
     unsafe {

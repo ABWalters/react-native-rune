@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use rn_rune_sdk::{Context, Handle};
 use rune::image::{Image, SurfaceFit};
-use rune::text::{Span, add_static_font, with_families};
+use rune::text::{Span, TextHighlight, add_static_font, with_families};
 use rune::{
     Align, Color, Drag, El, Key, KeyEvent, Phase, Shadow, TextStyle, Tx, WheelEvent, el, rich,
     text_input,
@@ -96,7 +96,7 @@ fn spans(text: &Text) -> Vec<Span> {
                 span = span.italic();
             }
             if run.style & 2 != 0 {
-                span = span.underline(colour(run.colour));
+                span = span.underline(colour(run.line_colour));
             }
             span
         })
@@ -138,17 +138,46 @@ pub fn measure(text: &Text, max: Option<f32>) -> (f32, f32) {
 fn label(text: &Text, w: f32, h: f32) -> Option<El> {
     let first = text.runs.first()?;
     let [left, top, right, bottom] = text.inset;
+    let struck = |run: &Run| {
+        (run.style & 4 != 0).then(|| (run.start, run.end, Some(colour(run.line_colour))))
+    };
     let mut label = rich(text.content.as_str(), spans(text))
         .font(style(first))
         .color(colour(first.colour))
         .absolute(left, top)
         // A measured width rounded to the pixel grid must not wrap the last word.
         .size((w - left - right).max(0.0) + 0.5, (h - top - bottom).max(0.0));
+    label = label.strikes(text.runs.iter().filter_map(struck));
+    if text.runs.iter().any(|run| visible(run.background)) {
+        let behind: Vec<_> = text
+            .runs
+            .iter()
+            .filter(|run| visible(run.background))
+            .map(|run| TextHighlight::new(run.start..run.end, colour(run.background)))
+            .collect();
+        label = label.highlight_texts(move |_| behind.clone());
+    }
+    // Rune shadows a whole element: the first run's is the text's.
+    if visible(first.shadow) {
+        let [x, y, blur] = first.shadow_shape;
+        label = label.text_shadow(x, y, blur, colour(first.shadow));
+    }
+    if text.selectable {
+        label = label.selectable(true);
+    }
     if text.max_lines != 1 {
         label = label.wrap();
     }
-    if text.max_lines > 0 {
+    // Clipped text is cut off by its box instead.
+    if text.max_lines > 0 && text.ellipsis != 0 {
         label = label.max_lines(text.max_lines as usize);
+        label = match text.ellipsis {
+            2 => label.elide_head(),
+            3 => label.elide_middle(),
+            _ => label,
+        };
+    } else if text.max_lines > 0 {
+        label = label.clip_corners([0.0; 4]);
     }
     match text.align {
         1 => label = label.align(Align::Center),
@@ -295,7 +324,13 @@ fn node(
     if b.radius.iter().any(|r| *r > 0.0) {
         element = element.radius(b.radius[0]);
     }
-    if b.flags & CLIP != 0 {
+    // React Native marks every text as clipping, which would cut off its shadow. Text that
+    // `ellipsizeMode="clip"` cuts still needs the box.
+    let shadowed = node.text.as_ref().is_some_and(|text| {
+        let cut = text.max_lines > 0 && text.ellipsis == 0;
+        !cut && text.runs.first().is_some_and(|run| visible(run.shadow))
+    });
+    if b.flags & CLIP != 0 && !shadowed {
         element = element.clip_corners(b.radius);
     }
     let [left, top, right, bottom] = b.border;
