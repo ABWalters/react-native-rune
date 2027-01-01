@@ -16,6 +16,7 @@
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/image/ImageComponentDescriptor.h>
 #include <react/renderer/components/iostextinput/TextInputComponentDescriptor.h>
+#include <react/renderer/components/modal/ModalHostViewComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollContentViewComponentDescriptor.h>
 #include <react/renderer/components/scrollview/ScrollViewComponentDescriptor.h>
 #include <react/renderer/components/text/ParagraphComponentDescriptor.h>
@@ -75,6 +76,7 @@ class Runtime::Mounter : public IMountingManager {
     add<ScrollContentViewComponentDescriptor>();
     add<TextInputComponentDescriptor>();
     add<ImageComponentDescriptor>();
+    add<ModalHostViewComponentDescriptor>();
     // A refused name leaves the set, so mounting does not take that component for an add-on's.
     for (auto it = addonNames.begin(); it != addonNames.end();) {
       if (names_.insert(*it).second) {

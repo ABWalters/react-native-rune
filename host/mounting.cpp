@@ -28,6 +28,7 @@ int kindOf(const ShadowView &view) {
   if (name == "ScrollView") return RN_KIND_SCROLL;
   if (name == "TextInput") return RN_KIND_INPUT;
   if (name == "Image") return RN_KIND_IMAGE;
+  if (name == "ModalHostView") return RN_KIND_MODAL;
   if (addonNames.count(std::string(name))) return RN_KIND_ADDON;
   return RN_KIND_VIEW;
 }
@@ -69,6 +70,7 @@ void Mounting::resize(float width, float height) {
   Batch batch;
   encodeRoot(batch, width, height);
   send(batch);
+  syncModals();
 }
 
 // The root's box is the window's: it clips, on white.
@@ -253,8 +255,8 @@ void Mounting::apply(const MountingTransaction &transaction) {
         const auto &view = mutation.newChildShadowView;
         auto &node = nodes_[view.tag];
         node = Node{};
-        node.view = view;
         node.kind = kindOf(view);
+        store(node, view);
         batch.op(RN_CREATE,
                  {static_cast<uint32_t>(view.tag), static_cast<uint32_t>(node.kind)});
         encode(batch, node);
@@ -295,7 +297,7 @@ void Mounting::apply(const MountingTransaction &transaction) {
       case ShadowViewMutation::Update: {
         auto *node = find(mutation.newChildShadowView.tag);
         if (!node) break;
-        node->view = mutation.newChildShadowView;
+        store(*node, mutation.newChildShadowView);
         // The root's box is the window's: see encodeRoot().
         if (node->view.tag != root_) encode(batch, *node);
         break;
@@ -309,6 +311,7 @@ void Mounting::apply(const MountingTransaction &transaction) {
     }
   }
   send(batch);
+  syncModals();
 }
 
 void Mounting::command(Tag tag, const std::string &name, const folly::dynamic &args) {

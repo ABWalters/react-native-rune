@@ -5,9 +5,12 @@ use std::collections::HashMap;
 
 use rn_rune_sdk::{Component, Value, host, serde_json};
 
+use crate::controls::Control;
+
 pub const UNIT: f32 = 64.0;
 pub const KIND_TEXT: u32 = 1;
 pub const KIND_SCROLL: u32 = 2;
+pub const KIND_MODAL: u32 = 6;
 
 const CREATE: u32 = 1;
 const DELETE: u32 = 2;
@@ -149,6 +152,7 @@ pub struct Node {
     pub input: Option<Input>,
     pub addon: Option<Addon>,
     pub image: Option<Picture>,
+    pub control: Option<Control>,
     pub scroll: [f32; 2],
 }
 
@@ -199,6 +203,21 @@ pub fn text_block(words: &[u32], blob: &[u8]) -> Text {
 }
 
 impl Scene {
+    /// Whether a spinner turns anywhere that is shown.
+    pub fn spinning(&self) -> bool {
+        let mut left = vec![self.root];
+        while let Some(node) = left.pop().and_then(|tag| self.nodes.get(&tag)) {
+            if node.boxed.flags & HIDDEN != 0 {
+                continue;
+            }
+            if node.control.as_ref().is_some_and(Control::spins) {
+                return true;
+            }
+            left.extend(&node.children);
+        }
+        false
+    }
+
     fn node(&mut self, tag: u32) -> &mut Node {
         self.nodes.entry(tag as i32).or_default()
     }
@@ -269,10 +288,13 @@ impl Scene {
                 }
                 ADDON => {
                     let props = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();
+                    let name = string(blob, a[1], a[2]);
                     let node = self.node(a[0]);
-                    if let Some(addon) = &mut node.addon {
+                    if let Some(control) = Control::parse(name, &props) {
+                        node.control = Some(control);
+                    } else if let Some(addon) = &mut node.addon {
                         addon.props = props;
-                    } else if let Some(component) = host::create(string(blob, a[1], a[2])) {
+                    } else if let Some(component) = host::create(name) {
                         node.addon = Some(Addon { props, component: RefCell::new(component) });
                     }
                 }

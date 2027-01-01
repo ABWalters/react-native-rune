@@ -13,6 +13,10 @@
 
 namespace rnhost {
 
+// controls.cpp
+bool isSwitch(const facebook::react::ShadowView &view);
+bool switchIsOn(const facebook::react::ShadowView &view);
+
 class Mounting {
  public:
   void start(facebook::react::SurfaceId root, float width, float height);
@@ -44,6 +48,7 @@ class Mounting {
     facebook::react::Tag parent = 0;
     std::vector<facebook::react::Tag> children;
     int kind = RN_KIND_VIEW;
+    bool shown = false;  // a modal React has been told it sees
     float scrollX = 0, scrollY = 0;
     std::string value;  // what a text field holds
     std::string propValue;
@@ -61,6 +66,12 @@ class Mounting {
   void encodeRoot(Batch &batch, float width, float height);
   void encodeInput(Batch &batch, Node &node);
   void encodeImage(Batch &batch, Node &node);
+  void toggle(const Node &node);
+  // modals.cpp
+  void store(Node &node, const facebook::react::ShadowView &view);
+  std::vector<facebook::react::Tag> modals();
+  void syncModals();
+  facebook::react::Tag topmost(float x, float y);
   void imageEvent(const Node &node, const std::string &name, const folly::dynamic &data);
   void encodeAccessibility(Batch &batch, Node &node);
   static void select(Node &node, int start, int end) {

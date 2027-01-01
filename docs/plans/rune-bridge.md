@@ -36,8 +36,9 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
     Open: `Blob`, cookies and `wss:`.
   - [x] Animation: `Animated` with either driver, `requestAnimationFrame` at 60 Hz, and
     `transform`. Open: `LayoutAnimation`.
-  - [ ] The remaining core components (`Modal`, `Switch`, `ActivityIndicator`), text styles, hover and keyboard events, dark mode, `Alert` and
-    `Linking`.
+  - [x] `Modal`, `Switch`, `ActivityIndicator`, and `Linking` for opening URLs.
+  - [ ] Text styles, hover and keyboard events (with Escape closing a `Modal`), dark mode and
+    `Alert`.
 - [ ] 4. **Libraries.** Reanimated, Gesture Handler, navigation, SVG and storage.
 - [ ] 5. **Desktop.** Several windows, menus, file dialogs, notifications, drag and drop.
 - [ ] 6. **Ship.** A setup command and Linux packages.

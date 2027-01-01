@@ -70,7 +70,10 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened, and `backfaceVisibility` is
   ignored. A scaled or rotated view's touch coordinates and measurements ignore the scale and
   rotation.
-- No multiple windows.
+- No multiple windows. A `Modal` covers the app's window: it appears without animation, no key
+  calls its `onRequestClose`, and Tab can still reach fields behind it.
+- `Linking` opens URLs with the desktop's program for them. An app is not told of links opened
+  from outside.
 - `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or fail,
   and a source's `headers` are not sent. Images are tested on Linux only. An `Image` inside `Text`
   does not show.

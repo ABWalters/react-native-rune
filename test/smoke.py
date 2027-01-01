@@ -392,6 +392,40 @@ def addon(env, run, start):
     print("ok add-on")
 
 
+def controls(env, run, start):
+    """A switch toggles through React, a spinner turns and stops, and a modal covers the window."""
+    log = run / "controls.log"
+    start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
+           bundle("test/controls/App.tsx"), "--size", "400x400"],
+          {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
+    shows, said = expect(env, log)
+    for line in ("controls: https=true", "controls: file=false", "controls: refused"):
+        said(line)
+
+    def spinner():
+        return region(env, 250, 20, 36, 36)
+
+    shows("the button under the modal", 70, 225, (0, 0, 255))
+    first = spinner()
+    wait_for("the spinner to turn", lambda: spinner() != first, log, seconds=5)
+    off = region(env, 20, 20, 51, 31)
+    pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
+    time.sleep(0.5)
+    pointer.click(145, 35)  # the disabled switch
+    pointer.click(45, 35)
+    said("controls: on=true")
+    wait_for("the switch to move", lambda: region(env, 20, 20, 51, 31) != off, log)
+    pointer.click(60, 220)
+    said("controls: shown")
+    shows("the modal over the window", 70, 225, (0, 255, 0))
+    pointer.click(40, 330)  # its own button
+    said("controls: dismissed")
+    shows("the window again", 70, 225, (0, 0, 255))
+    if "disabled changed" in log.read_text():
+        sys.exit("a disabled switch changed")
+    print("ok controls")
+
+
 def window(app, idle, run):
     """A click, typed text and a new window size reach React, and what it renders is drawn."""
     private = ("WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE")
@@ -444,6 +478,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         animation(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        controls(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)
