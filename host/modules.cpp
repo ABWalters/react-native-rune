@@ -109,7 +109,10 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
                 [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
                   return linking::canOpen(rt, args, count, invoker);
                 })
-        .method("openURL", linking::open)
+        .method("openURL",
+                [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
+                  return linking::open(rt, args, count, invoker);
+                })
         .method("openSettings", linking::openSettings);
   } else if (name == "RnFrames") {  // js/frames.js
     module->method("next", [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t) {

@@ -408,7 +408,7 @@ def controls(env, run, start):
           {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
     shows, said = expect(env, log)
     for line in ("controls: https=true", "controls: unheard=false", "controls: opened",
-                 "controls: refused"):
+                 "controls: refused", "controls: unhandled"):
         said(line)
     url = "https://example.com/?a=1&b=$(id)"
     wait_for("the URL as it was given", lambda: opened.exists() and opened.read_text() == url, log)
@@ -429,11 +429,15 @@ def controls(env, run, start):
     pointer.click(60, 220)
     said("controls: shown")
     shows("the modal over the window", 70, 225, (0, 255, 0))
-    pointer.click(40, 330)  # its own button
+    # The button under it had the focus: the modal takes the keyboard from it.
+    subprocess.run(["wtype", "-s", "500", "-k", "Return", "-s", "200", "-M", "shift", "-k", "Tab",
+                    "-m", "shift", "-s", "200", "-k", "Return"], env=env, check=True, timeout=20)
     said("controls: dismissed")
     shows("the window again", 70, 225, (0, 0, 255))
     if "disabled changed" in log.read_text():
         sys.exit("a disabled switch changed")
+    if log.read_text().count("controls: opening") != 1:
+        sys.exit("the keyboard reached a button under the modal")
     print("ok controls")
 
 

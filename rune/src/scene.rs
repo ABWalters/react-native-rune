@@ -231,21 +231,6 @@ impl Scene {
         }
     }
 
-    /// Whether a spinner turns anywhere that is shown.
-    pub fn spinning(&self) -> bool {
-        let mut left = vec![self.root];
-        while let Some(node) = left.pop().and_then(|tag| self.nodes.get(&tag)) {
-            if node.boxed.flags & HIDDEN != 0 {
-                continue;
-            }
-            if node.control.as_ref().is_some_and(Control::spins) {
-                return true;
-            }
-            left.extend(&node.children);
-        }
-        false
-    }
-
     fn node(&mut self, tag: u32) -> &mut Node {
         self.nodes.entry(tag as i32).or_default()
     }

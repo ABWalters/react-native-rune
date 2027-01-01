@@ -20,6 +20,7 @@ export default function App() {
     Linking.canOpenURL('unheard-of:thing').then(ok => say(`unheard=${ok}`));
     Linking.openURL('https://example.com/?a=1&b=$(id)').then(() => say('opened'));
     Linking.openURL('no scheme').catch(() => say('refused'));
+    Linking.openURL('unheard-of:thing').catch(() => say('unhandled'));
   }, []);
   return (
     <View style={{ flex: 1 }}>
@@ -40,7 +41,10 @@ export default function App() {
       </View>
       <Pressable
         style={{ position: 'absolute', left: 20, top: 200, width: 100, height: 50, backgroundColor: '#0000ff' }}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          say('opening');
+          setOpen(true);
+        }}
       />
       {/* In a row that is scrolled out of sight, which must not take the modal with it. */}
       <ScrollView style={{ position: 'absolute', left: 0, top: 100, width: 10, height: 10 }}>

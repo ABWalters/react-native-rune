@@ -362,6 +362,9 @@ fn node(
         element = draw_image(element, picture, shown.visible(), b);
     }
     if let Some(control) = &node.control {
+        if control.spins() {
+            s.spun.set(true);
+        }
         element = element.children(control.draw(b.w, b.h, s.step));
     }
     if let Some(addon) = &node.addon {
@@ -411,13 +414,22 @@ fn node(
 
 pub fn build(scene: &Scene, s: &State) -> El {
     let mut targets = a11y::Targets::new();
+    // Noted as the tree is built, so a spinner that is scrolled away costs nothing.
+    let spun = s.spun.replace(false);
     let root = node(scene, s, scene.root, Parent::default(), &mut targets);
     // Over everything else, in the order they are met, as the host's hit test expects.
-    let over: Vec<El> = scene
+    let modals: Vec<El> = scene
         .modals()
         .into_iter()
         .filter_map(|tag| node(scene, s, tag, Parent::default(), &mut targets))
         .collect();
+    // The first spinner to be drawn needs a poll, which asks for the wakes that turn it.
+    if s.spun.get() && !spun {
+        crate::wake();
+    }
+    // Rune keeps the keyboard and the screen reader inside the last modal.
+    let over =
+        modals.into_iter().map(|modal| a11y::activation(modal.modal_trap(), targets.clone()));
     let window = el()
         .w_full()
         .h_full()

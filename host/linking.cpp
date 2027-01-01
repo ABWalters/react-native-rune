@@ -10,6 +10,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #else
+#include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -65,12 +66,11 @@ bool handled(const std::string &name) {
   return name == "http" || name == "https" || name == "mailto";
 #else
   int out[2];
-  if (pipe(out) != 0) return false;
+  // Closed in other children: one that outlives this would keep the pipe from ending.
+  if (pipe2(out, O_CLOEXEC) != 0) return false;
   posix_spawn_file_actions_t actions;
   posix_spawn_file_actions_init(&actions);
   posix_spawn_file_actions_adddup2(&actions, out[1], 1);
-  posix_spawn_file_actions_addclose(&actions, out[0]);
-  posix_spawn_file_actions_addclose(&actions, out[1]);
   std::string type = "x-scheme-handler/" + name;
   char *arguments[] = {const_cast<char *>("xdg-mime"), const_cast<char *>("query"),
                        const_cast<char *>("default"), type.data(), nullptr};
@@ -117,12 +117,32 @@ jsi::Value canOpen(jsi::Runtime &rt, const jsi::Value *args, size_t,
   return result;
 }
 
-jsi::Value open(jsi::Runtime &rt, const jsi::Value *args, size_t) {
+jsi::Value open(jsi::Runtime &rt, const jsi::Value *args, size_t,
+                const std::shared_ptr<react::CallInvoker> &invoker) {
   auto url = args[0].asString(rt).utf8(rt);
+  auto name = scheme(url);
+  auto refusal = "cannot open " + url;
   // One letter is a drive on Windows, not a scheme: that would run a file.
-  if (scheme(url).size() < 2 || url.find('\0') != std::string::npos || !launch(url)) {
-    return settled(rt, jsi::Value::undefined(), "cannot open " + url);
+  if (name.size() < 2 || url.find('\0') != std::string::npos) {
+    return settled(rt, jsi::Value::undefined(), refusal);
   }
+#if !defined(_WIN32) && !defined(__APPLE__)
+  // xdg-open starts for any URL and fails later, so ask first. It opens web, mail and file URLs
+  // without a handler of their own.
+  if (name != "http" && name != "https" && name != "mailto" && name != "file") {
+    react::AsyncPromise<bool> promise(rt, invoker);
+    auto result = jsi::Value(rt, promise.get(rt));
+    std::thread([promise, name, url, refusal]() mutable {
+      if (handled(name) && launch(url)) {
+        promise.resolve(true);
+      } else {
+        promise.reject(react::Error(refusal));
+      }
+    }).detach();
+    return result;
+  }
+#endif
+  if (!launch(url)) return settled(rt, jsi::Value::undefined(), refusal);
   return settled(rt, jsi::Value(true));
 }
 

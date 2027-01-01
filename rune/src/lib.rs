@@ -71,6 +71,8 @@ pub struct State {
     frame_due: f64,
     /// How far the spinners have turned.
     pub step: u32,
+    /// Whether the last view built has a turning spinner in it.
+    pub spun: Cell<bool>,
 }
 
 fn callbacks() -> Callbacks {
@@ -84,6 +86,11 @@ pub fn watch_selection(tag: i32, field: &Field) {
         return;
     }
     MOVED.with_borrow_mut(|moved| moved.push((tag, now.0.min(now.1), now.0.max(now.1))));
+    wake();
+}
+
+/// Asks Rune to poll.
+pub fn wake() {
     if let Some(wake) = WAKER.lock().unwrap().as_ref() {
         wake();
     }
@@ -216,7 +223,7 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
 
 /// Moves the spinners on, and asks to be woken for the next step. True if they moved.
 fn turn(s: &mut State, tx: &mut Tx) -> bool {
-    if !SCENE.with_borrow(Scene::spinning) {
+    if !s.spun.get() {
         return false;
     }
     let now = tx.clock() * controls::STEPS;
