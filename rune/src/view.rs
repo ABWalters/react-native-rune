@@ -245,6 +245,8 @@ struct Parent {
     scroll: [f32; 2],
     /// The part of the window a scroll view above shows: left, top, right, bottom.
     view: Option<[f32; 4]>,
+    /// Inside a scaled or turned view, where `at` is not where it is drawn.
+    turned: bool,
 }
 
 fn node(
@@ -259,18 +261,31 @@ fn node(
     if b.flags & HIDDEN != 0 {
         return None;
     }
+    // A transform that only moves the box is part of where it is: Rune draws any other into a
+    // layer of its own.
+    let ([dx, dy], matrix) = match b.transform {
+        Some([1.0, 0.0, 0.0, 1.0, tx, ty]) => ([tx, ty], None),
+        other => ([0.0, 0.0], other),
+    };
+    let (left, top) = (b.x + dx, b.y + dy);
     let at =
-        At { x: parent.at[0] + b.x - parent.scroll[0], y: parent.at[1] + b.y - parent.scroll[1] };
-    let x = b.x - parent.scroll[0] - parent.border[0];
-    let y = b.y - parent.scroll[1] - parent.border[1];
+        At { x: parent.at[0] + left - parent.scroll[0], y: parent.at[1] + top - parent.scroll[1] };
+    let x = left - parent.scroll[0] - parent.border[0];
+    let y = top - parent.scroll[1] - parent.border[1];
     // Boxes a scroll view does not show are not built: the list keeps many screens mounted.
     if parent.view.is_some_and(|[left, top, right, bottom]| {
-        b.h > 0.0 && (at.x + b.w <= left || at.x >= right || at.y + b.h <= top || at.y >= bottom)
+        !parent.turned
+            && matrix.is_none()
+            && b.h > 0.0
+            && (at.x + b.w <= left || at.x >= right || at.y + b.h <= top || at.y >= bottom)
     }) {
         return None;
     }
     let mut element = el().key(key(tag)).size(b.w, b.h);
     element = element.absolute(x, y);
+    if let Some(matrix) = matrix {
+        element = element.transform_matrix(matrix);
+    }
     if visible(b.fill) {
         element = element.fill(colour(b.fill));
     }
@@ -374,6 +389,7 @@ fn node(
         } else {
             parent.view
         },
+        turned: parent.turned || matrix.is_some(),
     };
     let box_only = b.flags & POINTER_BOX_ONLY != 0;
     for child in &node.children {

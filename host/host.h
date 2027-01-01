@@ -18,6 +18,7 @@ namespace rnhost {
 struct Backend {
   int (*run)(const rn_callbacks *, uint32_t, uint32_t, const uint8_t *, uint32_t);
   void (*wake)();
+  void (*frames)(int32_t);
   void (*apply)(const uint32_t *, uint32_t, const uint8_t *, uint32_t);
   void (*measure)(const uint32_t *, uint32_t, const uint8_t *, uint32_t, int32_t, int32_t *,
                   int32_t *);

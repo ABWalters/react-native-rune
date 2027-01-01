@@ -33,6 +33,7 @@ thread_local! {
 static WAKER: Mutex<Option<Waker>> = Mutex::new(None);
 static WOKEN: AtomicBool = AtomicBool::new(false);
 static DIRTY: AtomicBool = AtomicBool::new(false);
+static FRAMES: AtomicBool = AtomicBool::new(false);
 static QUIT: AtomicBool = AtomicBool::new(false);
 static SIZE: OnceLock<(u32, u32)> = OnceLock::new();
 
@@ -65,6 +66,8 @@ pub struct State {
     pub images: images::Images,
     /// What the host was last told: the window's size in points and the screen's scale.
     window: [f32; 3],
+    /// When the host is next told of a frame, on Rune's clock.
+    frame_due: f64,
 }
 
 fn callbacks() -> Callbacks {
@@ -152,6 +155,20 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
     if WOKEN.swap(false, Ordering::AcqRel) {
         // SAFETY: as above.
         unsafe { (cb.wake)(cb.ctx) };
+    }
+    // By the clock: Rune tells apps neither the screen's beat nor its rate, and runs frames that
+    // change nothing back to back.
+    if FRAMES.load(Ordering::Acquire) {
+        const FRAME: f64 = 1.0 / 60.0;
+        let now = tx.clock();
+        // A wake a shade early still counts.
+        if now >= s.frame_due - 0.001 {
+            // Keeps the beat, unless a frame or more has been missed.
+            s.frame_due = if now - s.frame_due < FRAME { s.frame_due + FRAME } else { now + FRAME };
+            // SAFETY: as above.
+            unsafe { (cb.frame)(cb.ctx) };
+        }
+        tx.wake_at(s.frame_due);
     }
     for event in rn_rune_sdk::host::take_events() {
         let (name, json) = (event.name.as_bytes(), event.json.as_bytes());

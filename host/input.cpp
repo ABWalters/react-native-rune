@@ -41,11 +41,20 @@ std::string limited(const std::string &before, const std::string &after, int max
 
 using namespace facebook::react;
 
+// How far a view's transform moves its centre.
+static std::pair<float, float> translation(const ShadowView &view) {
+  if (!view.props) return {0, 0};  // the root
+  auto matrix =
+      static_cast<const ViewProps &>(*view.props).resolveTransform(view.layoutMetrics).matrix;
+  return {matrix[12], matrix[13]};
+}
+
 std::pair<float, float> Mounting::origin(Tag tag) {
   float x = 0, y = 0;
   for (auto *node = find(tag); node && node->view.tag != root_;) {
-    x += node->view.layoutMetrics.frame.origin.x;
-    y += node->view.layoutMetrics.frame.origin.y;
+    auto [dx, dy] = translation(node->view);
+    x += node->view.layoutMetrics.frame.origin.x + dx;
+    y += node->view.layoutMetrics.frame.origin.y + dy;
     node = find(node->parent);
     if (node) x -= node->scrollX, y -= node->scrollY;
   }
@@ -58,6 +67,18 @@ Tag Mounting::hit(Tag tag, float x, float y) {
   if (!node) return 0;
   const auto &frame = node->view.layoutMetrics.frame;
   float localX = x - frame.origin.x, localY = y - frame.origin.y;
+  if (node->view.props) {
+    // Back through the transform, which applies about the box's centre.
+    auto m = static_cast<const ViewProps &>(*node->view.props)
+                 .resolveTransform(node->view.layoutMetrics)
+                 .matrix;
+    float det = m[0] * m[5] - m[1] * m[4];
+    if (det == 0) return 0;  // flattened to nothing
+    float halfWidth = frame.size.width / 2, halfHeight = frame.size.height / 2;
+    float qx = localX - halfWidth - m[12], qy = localY - halfHeight - m[13];
+    localX = (m[5] * qx - m[4] * qy) / det + halfWidth;
+    localY = (m[0] * qy - m[1] * qx) / det + halfHeight;
+  }
   bool inside = localX >= 0 && localY >= 0 && localX < frame.size.width &&
                 localY < frame.size.height;
   if (!inside && node->kind == RN_KIND_SCROLL) return 0;

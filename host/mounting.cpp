@@ -131,6 +131,16 @@ void Mounting::encode(Batch &batch, Node &node) {
             argb(borders.borderColors.right), argb(borders.borderColors.bottom), shadow, units(dx),
             units(dy), units(blur)});
 
+  auto transform = props.resolveTransform(metrics);
+  if (transform != Transform::Identity()) {
+    const auto &m = transform.matrix;
+    auto fixed = [](Float v) {
+      return static_cast<uint32_t>(static_cast<int32_t>(std::lround(v * 65536)));
+    };
+    batch.op(RN_TRANSFORM, {static_cast<uint32_t>(view.tag), fixed(m[0]), fixed(m[1]), fixed(m[4]),
+                            fixed(m[5]), units(m[12]), units(m[13])});
+  }
+
   if (node.kind == RN_KIND_TEXT && view.state) {
     auto state = std::static_pointer_cast<const ConcreteState<ParagraphState>>(view.state);
     const auto &data = state->getData();
@@ -161,6 +171,15 @@ static ImageSource sourceOf(const ShadowView &view) {
   }
   const auto &sources = static_cast<const ImageProps &>(*view.props).sources;
   return sources.empty() ? ImageSource{} : sources.front();
+}
+
+void Mounting::update(Tag tag, const PropsUpdate &with) {
+  auto *node = find(tag);
+  if (!node || !node->view.props) return;
+  node->view.props = with(node->view);
+  Batch batch;
+  encode(batch, *node);
+  send(batch);
 }
 
 void Mounting::encodeImage(Batch &batch, Node &node) {

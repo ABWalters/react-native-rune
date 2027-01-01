@@ -8,6 +8,7 @@
 #include <react/renderer/mounting/MountingTransaction.h>
 #include <react/renderer/mounting/ShadowView.h>
 
+#include <functional>
 #include <unordered_map>
 
 namespace rnhost {
@@ -18,6 +19,10 @@ class Mounting {
   void resize(float width, float height);
   void clear();
   void apply(const facebook::react::MountingTransaction &transaction);
+  // Replaces a view's props with no commit of React's, as the native animation driver does.
+  using PropsUpdate =
+      std::function<facebook::react::Props::Shared(const facebook::react::ShadowView &)>;
+  void update(facebook::react::Tag tag, const PropsUpdate &with);
   void command(facebook::react::Tag tag, const std::string &name, const folly::dynamic &args);
 
   void pointer(int phase, facebook::react::Tag tag, float x, float y);

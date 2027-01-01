@@ -302,6 +302,56 @@ def network(env, run, start):
     print("ok network")
 
 
+def animation(env, run, start):
+    """Both drivers move a view, at the screen's pace, and frames stop when nothing moves."""
+    log = run / "animation.log"
+    app = start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
+                 bundle("test/animation/App.tsx"), "--size", "400x400"],
+                # Rune's CPU renderer, its choice with no GPU, does not scale or turn.
+                {**env, "RNRUNE_FONTS": str(BUILD / "fonts"), "RUNE_CPU_FIRST": "0"}, log)
+    shows, said = expect(env, log)
+    said("animation: half way")
+    # The stretch from 100 to 200 across is each box's, half-way and nowhere else.
+    for name, y, colour in [("native", 50, (255, 0, 0)), ("JavaScript", 150, (0, 0, 255))]:
+        shows(f"the box of the {name} driver half-way", 190, y, colour)
+        shows("nothing behind it", 90, y, (255, 255, 255))
+    for what, x, y, colour in [
+        ("the middle of the scaled box", 50, 250, (255, 0, 0)),
+        ("nothing round the scaled box", 10, 210, (255, 255, 255)),
+        ("the point of the turned box", 150, 190, (255, 0, 0)),
+        ("nothing at the turned box's old corner", 105, 205, (255, 255, 255)),
+        ("the box before it fades", 250, 250, (255, 0, 0)),
+    ]:
+        shows(what, x, y, colour)
+    pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
+    time.sleep(0.5)
+    pointer.click(300, 350)
+    said("animation: pressed")
+
+    said("animation: done true")
+    for y, colour in [(50, (255, 0, 0)), (150, (0, 0, 255))]:
+        shows("a box at the end", 290, y, colour)
+    shows("the box faded out", 250, 250, (255, 255, 255))
+
+    def busy():
+        stat = Path(f"/proc/{app.pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return (int(stat[11]) + int(stat[12])) / os.sysconf("SC_CLK_TCK")
+
+    def quiet():
+        before = busy()
+        time.sleep(1)
+        return busy() - before < 0.1
+
+    # A software GPU goes on working for a moment; frames that never stop go on for good.
+    wait_for("frames to stop once nothing moves", quiet, log, seconds=15)
+    frames = int(re.search(r"animation: frames (\d+)", log.read_text()).group(1))
+    if not 20 <= frames <= 75:
+        sys.exit(f"{frames} frames in a second")
+    if "cancelled frame ran" in log.read_text():
+        sys.exit("a cancelled frame ran")
+    print(f"ok animation ({frames} frames/s)")
+
+
 def addon(env, run, start):
     """An add-on's component draws, keeps its state, and talks to React both ways."""
     source = ROOT / "test/addon/App.tsx"
@@ -346,6 +396,7 @@ def window(app, idle, run):
     def start(command, env, log):
         with log.open("wb") as out:
             processes.append(subprocess.Popen(command, env=env, stdout=out, stderr=out))
+        return processes[-1]
 
     def seen(line):
         wait_for(line, lambda: f"{line}\n" in app_log.read_text(errors="replace"), app_log)
@@ -377,6 +428,9 @@ def window(app, idle, run):
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         network(env, run, start)
+        processes[-1].terminate()
+        processes[-1].wait(timeout=15)
+        animation(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         start([ROOT / "scripts/run.sh", app, "--size", "400x400"], env, app_log)

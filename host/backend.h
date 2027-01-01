@@ -4,7 +4,7 @@
  * Strings are (offset, length) into the UTF-8 blob that comes with the words.
  *
  * Threads: rn_backend_run owns the calling thread, the "drawing thread", and every callback runs on
- * it. wake and measure may be called from any thread; apply, clipboard and quit only from the
+ * it. wake, measure and frames may be called from any thread; apply, clipboard and quit only from the
  * drawing thread, inside a callback.
  */
 #ifndef RN_BACKEND_H
@@ -38,6 +38,9 @@ enum {
   RN_IMAGE = 15,   /* tag, offset and length of the source's URI, resize mode (RN_RESIZE_*), 0 or 1
                     * for a tint, the tint, the source's scale, then how far in from the box's left,
                     * top, right and bottom the image is drawn */
+  RN_TRANSFORM = 16, /* tag, then the matrix a, b, c, d (in 1/65536) and tx, ty, applied about the
+                      * box's centre: (x, y) -> (a x + c y + tx, b x + d y + ty). Sent after
+                      * RN_NODE, which forgets it. */
 };
 
 enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3, RN_KIND_ADDON = 4, RN_KIND_IMAGE = 5 };
@@ -119,12 +122,16 @@ typedef struct rn_callbacks {
   /* An add-on component calls its `on<Name>` prop. */
   void (*event)(void *ctx, int32_t tag, const uint8_t *name, uint32_t name_len,
                 const uint8_t *json, uint32_t json_len);
+  /* A new frame of the screen, after rn_backend_frames(1). */
+  void (*frame)(void *ctx);
 } rn_callbacks;
 
 /* Opens a window of width x height points and runs until quit. Returns 0 on success. */
 int rn_backend_run(const rn_callbacks *callbacks, uint32_t width, uint32_t height,
                    const uint8_t *title, uint32_t title_len);
 void rn_backend_wake(void);
+/* While on, frame is called once for each frame the screen shows. */
+void rn_backend_frames(int32_t on);
 /* One batch of changes. The library draws after it. */
 void rn_backend_apply(const uint32_t *words, uint32_t nwords, const uint8_t *blob, uint32_t blob_len);
 /* The size of a text block laid out in max_width (negative: unlimited). */

@@ -24,6 +24,7 @@ const A11Y: u32 = 12;
 const ADDON: u32 = 13;
 const COMMAND: u32 = 14;
 const IMAGE: u32 = 15;
+const TRANSFORM: u32 = 16;
 
 pub const CLIP: u32 = 1;
 pub const POINTER_NONE: u32 = 2;
@@ -58,6 +59,8 @@ pub struct Boxed {
     pub shadow: u32,
     pub shadow_offset: [f32; 2],
     pub shadow_blur: f32,
+    /// `RN_TRANSFORM`'s matrix, in points.
+    pub transform: Option<[f32; 6]>,
 }
 
 #[derive(Clone)]
@@ -235,7 +238,20 @@ impl Scene {
                         shadow: a[20],
                         shadow_offset: [points(a[21]), points(a[22])],
                         shadow_blur: points(a[23]),
+                        transform: None,
                     }
+                }
+                TRANSFORM => {
+                    let factor = |v: u32| v as i32 as f32 / 65536.0;
+                    let matrix = [
+                        factor(a[1]),
+                        factor(a[2]),
+                        factor(a[3]),
+                        factor(a[4]),
+                        points(a[5]),
+                        points(a[6]),
+                    ];
+                    self.node(a[0]).boxed.transform = Some(matrix);
                 }
                 TEXT => self.node(a[0]).text = Some(text_block(&a[1..], blob)),
                 IMAGE => {
