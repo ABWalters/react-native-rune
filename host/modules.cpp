@@ -105,7 +105,10 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
     module->method("addListener", nothing)
         .method("removeListeners", nothing)
         .method("getInitialURL", linking::initialUrl)
-        .method("canOpenURL", linking::canOpen)
+        .method("canOpenURL",
+                [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
+                  return linking::canOpen(rt, args, count, invoker);
+                })
         .method("openURL", linking::open)
         .method("openSettings", linking::openSettings);
   } else if (name == "RnFrames") {  // js/frames.js

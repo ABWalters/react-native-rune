@@ -255,7 +255,6 @@ fn node(
     tag: i32,
     parent: Parent,
     targets: &mut a11y::Targets,
-    modals: &mut Vec<i32>,
 ) -> Option<El> {
     let node = scene.nodes.get(&tag)?;
     let b = &node.boxed;
@@ -398,10 +397,9 @@ fn node(
     let box_only = b.flags & POINTER_BOX_ONLY != 0;
     for child in &node.children {
         if scene.nodes.get(child).is_some_and(|node| node.kind == KIND_MODAL) {
-            modals.push(*child);
-            continue;
+            continue; // see build()
         }
-        if let Some(mut child) = self::node(scene, s, *child, below, targets, modals) {
+        if let Some(mut child) = self::node(scene, s, *child, below, targets) {
             if box_only {
                 child = child.inert();
             }
@@ -413,15 +411,13 @@ fn node(
 
 pub fn build(scene: &Scene, s: &State) -> El {
     let mut targets = a11y::Targets::new();
-    let mut modals = Vec::new();
-    let root = node(scene, s, scene.root, Parent::default(), &mut targets, &mut modals);
+    let root = node(scene, s, scene.root, Parent::default(), &mut targets);
     // Over everything else, in the order they are met, as the host's hit test expects.
-    let mut over = Vec::new();
-    let mut next = 0;
-    while let Some(&tag) = modals.get(next) {
-        over.extend(node(scene, s, tag, Parent::default(), &mut targets, &mut modals));
-        next += 1;
-    }
+    let over: Vec<El> = scene
+        .modals()
+        .into_iter()
+        .filter_map(|tag| node(scene, s, tag, Parent::default(), &mut targets))
+        .collect();
     let window = el()
         .w_full()
         .h_full()

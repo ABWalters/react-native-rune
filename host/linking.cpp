@@ -1,7 +1,10 @@
 #include "linking.h"
 
+#include <react/bridging/Bridging.h>
+
 #include <cctype>
 #include <string>
+#include <thread>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -9,8 +12,7 @@
 #else
 #include <spawn.h>
 #include <sys/wait.h>
-
-#include <thread>
+#include <unistd.h>
 
 extern char **environ;
 #endif
@@ -57,6 +59,37 @@ bool launch(const std::string &url) {
 #endif
 }
 
+// Whether the desktop has a program for the scheme. Takes a while: not for the JavaScript thread.
+bool handled(const std::string &name) {
+#if defined(_WIN32) || defined(__APPLE__)
+  return name == "http" || name == "https" || name == "mailto";
+#else
+  int out[2];
+  if (pipe(out) != 0) return false;
+  posix_spawn_file_actions_t actions;
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_adddup2(&actions, out[1], 1);
+  posix_spawn_file_actions_addclose(&actions, out[0]);
+  posix_spawn_file_actions_addclose(&actions, out[1]);
+  std::string type = "x-scheme-handler/" + name;
+  char *arguments[] = {const_cast<char *>("xdg-mime"), const_cast<char *>("query"),
+                       const_cast<char *>("default"), type.data(), nullptr};
+  pid_t child;
+  bool started = posix_spawnp(&child, arguments[0], &actions, nullptr, arguments, environ) == 0;
+  posix_spawn_file_actions_destroy(&actions);
+  close(out[1]);
+  // It prints the program's name, or nothing.
+  char buffer[256];
+  bool said = false;
+  if (started) {
+    while (read(out[0], buffer, sizeof buffer) > 0) said = true;
+    waitpid(child, nullptr, 0);
+  }
+  close(out[0]);
+  return said;
+#endif
+}
+
 // A promise that is already settled: resolved with `value`, or rejected with `error`.
 jsi::Value settled(jsi::Runtime &rt, const jsi::Value &value, const std::string &error = "") {
   auto promise = rt.global().getPropertyAsObject(rt, "Promise");
@@ -74,9 +107,14 @@ jsi::Value initialUrl(jsi::Runtime &rt, const jsi::Value *, size_t) {
   return settled(rt, jsi::Value::null());
 }
 
-jsi::Value canOpen(jsi::Runtime &rt, const jsi::Value *args, size_t) {
+jsi::Value canOpen(jsi::Runtime &rt, const jsi::Value *args, size_t,
+                   const std::shared_ptr<react::CallInvoker> &invoker) {
   auto name = scheme(args[0].asString(rt).utf8(rt));
-  return settled(rt, jsi::Value(name == "http" || name == "https" || name == "mailto"));
+  if (name.size() < 2) return settled(rt, jsi::Value(false));
+  react::AsyncPromise<bool> promise(rt, invoker);
+  auto result = jsi::Value(rt, promise.get(rt));
+  std::thread([promise, name]() mutable { promise.resolve(handled(name)); }).detach();
+  return result;
 }
 
 jsi::Value open(jsi::Runtime &rt, const jsi::Value *args, size_t) {

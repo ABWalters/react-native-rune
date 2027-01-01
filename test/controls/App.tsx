@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, Switch, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 
 const say = (line: string) => console.warn(`controls: ${line}`);
 
@@ -8,7 +17,8 @@ export default function App() {
   const [open, setOpen] = useState(false);
   React.useEffect(() => {
     Linking.canOpenURL('https://example.com').then(ok => say(`https=${ok}`));
-    Linking.canOpenURL('file:///etc/hosts').then(ok => say(`file=${ok}`));
+    Linking.canOpenURL('unheard-of:thing').then(ok => say(`unheard=${ok}`));
+    Linking.openURL('https://example.com/?a=1&b=$(id)').then(() => say('opened'));
     Linking.openURL('no scheme').catch(() => say('refused'));
   }, []);
   return (
@@ -32,19 +42,24 @@ export default function App() {
         style={{ position: 'absolute', left: 20, top: 200, width: 100, height: 50, backgroundColor: '#0000ff' }}
         onPress={() => setOpen(true)}
       />
-      <Modal
-        visible={open}
-        transparent
-        onShow={() => say('shown')}
-        onDismiss={() => say('dismissed')}>
-        <View style={{ flex: 1, backgroundColor: '#00ff00' }}>
-          <Pressable
-            style={{ position: 'absolute', left: 20, top: 300, width: 100, height: 50, backgroundColor: '#000000' }}
-            onPress={() => setOpen(false)}>
-            <Text>Close</Text>
-          </Pressable>
+      {/* In a row that is scrolled out of sight, which must not take the modal with it. */}
+      <ScrollView style={{ position: 'absolute', left: 0, top: 100, width: 10, height: 10 }}>
+        <View style={{ marginTop: 200, height: 20 }}>
+          <Modal
+            visible={open}
+            transparent
+            onShow={() => say('shown')}
+            onDismiss={() => say('dismissed')}>
+            <View style={{ flex: 1, backgroundColor: '#00ff00' }}>
+              <Pressable
+                style={{ position: 'absolute', left: 20, top: 300, width: 100, height: 50, backgroundColor: '#000000' }}
+                onPress={() => setOpen(false)}>
+                <Text>Close</Text>
+              </Pressable>
+            </View>
+          </Modal>
         </View>
-      </Modal>
+      </ScrollView>
     </View>
   );
 }

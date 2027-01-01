@@ -203,6 +203,34 @@ pub fn text_block(words: &[u32], blob: &[u8]) -> Text {
 }
 
 impl Scene {
+    /// The modals shown, in the order they are drawn: those met in the tree, then those inside
+    /// them. From the whole tree, as a modal shows even when what owns it is scrolled away.
+    pub fn modals(&self) -> Vec<i32> {
+        let mut found = Vec::new();
+        self.find_modals(self.root, &mut found);
+        let mut next = 0;
+        while let Some(&tag) = found.get(next) {
+            self.find_modals(tag, &mut found);
+            next += 1;
+        }
+        found
+    }
+
+    fn find_modals(&self, tag: i32, found: &mut Vec<i32>) {
+        let Some(node) = self.nodes.get(&tag) else { return };
+        for &child in &node.children {
+            let Some(below) = self.nodes.get(&child) else { continue };
+            if below.boxed.flags & HIDDEN != 0 {
+                continue;
+            }
+            if below.kind == KIND_MODAL {
+                found.push(child);
+            } else {
+                self.find_modals(child, found);
+            }
+        }
+    }
+
     /// Whether a spinner turns anywhere that is shown.
     pub fn spinning(&self) -> bool {
         let mut left = vec![self.root];

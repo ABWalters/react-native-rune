@@ -395,12 +395,23 @@ def addon(env, run, start):
 def controls(env, run, start):
     """A switch toggles through React, a spinner turns and stops, and a modal covers the window."""
     log = run / "controls.log"
+    # Stand-ins for the desktop's programs: one handler, for https, and an opener that takes notes.
+    tools, opened = run / "tools", run / "opened"
+    tools.mkdir()
+    for name, body in [("xdg-mime", '[ "$3" != x-scheme-handler/https ] || echo a.desktop'),
+                       ("xdg-open", f"printf '%s' \"$1\" > '{opened}'")]:
+        (tools / name).write_text(f"#!/bin/sh\n{body}\n")
+        (tools / name).chmod(0o755)
+    env = {**env, "PATH": f"{tools}:{env['PATH']}"}
     start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
            bundle("test/controls/App.tsx"), "--size", "400x400"],
           {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
     shows, said = expect(env, log)
-    for line in ("controls: https=true", "controls: file=false", "controls: refused"):
+    for line in ("controls: https=true", "controls: unheard=false", "controls: opened",
+                 "controls: refused"):
         said(line)
+    url = "https://example.com/?a=1&b=$(id)"
+    wait_for("the URL as it was given", lambda: opened.exists() and opened.read_text() == url, log)
 
     def spinner():
         return region(env, 250, 20, 36, 36)

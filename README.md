@@ -73,7 +73,7 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - No multiple windows. A `Modal` covers the app's window: it appears without animation, no key
   calls its `onRequestClose`, and Tab can still reach fields behind it.
 - `Linking` opens URLs with the desktop's program for them. An app is not told of links opened
-  from outside.
+  from outside, and on macOS and Windows `canOpenURL` only knows of `http`, `https` and `mailto`.
 - `Image.getSize`, `prefetch`, `defaultSource`, `blurRadius` and `capInsets` do nothing or fail,
   and a source's `headers` are not sent. Images are tested on Linux only. An `Image` inside `Text`
   does not show.
