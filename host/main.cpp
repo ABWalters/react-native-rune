@@ -117,6 +117,7 @@ void onEvent(void *ctx, int32_t tag, const uint8_t *name, uint32_t nameLength, c
 }
 
 void loadAddons(void *library) {
+  addonNames.insert({kSwitchName, kSpinnerName});
   if (auto add = librarySymbol(library, "rn_backend_register_addons")) {
     reinterpret_cast<void (*)()>(add)();
   }

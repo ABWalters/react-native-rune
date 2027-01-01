@@ -5,9 +5,12 @@ use std::collections::HashMap;
 
 use rn_rune_sdk::{Component, Value, host, serde_json};
 
+use crate::controls::Control;
+
 pub const UNIT: f32 = 64.0;
 pub const KIND_TEXT: u32 = 1;
 pub const KIND_SCROLL: u32 = 2;
+pub const KIND_MODAL: u32 = 6;
 
 const CREATE: u32 = 1;
 const DELETE: u32 = 2;
@@ -149,6 +152,7 @@ pub struct Node {
     pub input: Option<Input>,
     pub addon: Option<Addon>,
     pub image: Option<Picture>,
+    pub control: Option<Control>,
     pub scroll: [f32; 2],
 }
 
@@ -199,6 +203,34 @@ pub fn text_block(words: &[u32], blob: &[u8]) -> Text {
 }
 
 impl Scene {
+    /// The modals shown, in the order they are drawn: those met in the tree, then those inside
+    /// them. From the whole tree, as a modal shows even when what owns it is scrolled away.
+    pub fn modals(&self) -> Vec<i32> {
+        let mut found = Vec::new();
+        self.find_modals(self.root, &mut found);
+        let mut next = 0;
+        while let Some(&tag) = found.get(next) {
+            self.find_modals(tag, &mut found);
+            next += 1;
+        }
+        found
+    }
+
+    fn find_modals(&self, tag: i32, found: &mut Vec<i32>) {
+        let Some(node) = self.nodes.get(&tag) else { return };
+        for &child in &node.children {
+            let Some(below) = self.nodes.get(&child) else { continue };
+            if below.boxed.flags & HIDDEN != 0 {
+                continue;
+            }
+            if below.kind == KIND_MODAL {
+                found.push(child);
+            } else {
+                self.find_modals(child, found);
+            }
+        }
+    }
+
     fn node(&mut self, tag: u32) -> &mut Node {
         self.nodes.entry(tag as i32).or_default()
     }
@@ -269,10 +301,13 @@ impl Scene {
                 }
                 ADDON => {
                     let props = serde_json::from_str(string(blob, a[3], a[4])).unwrap_or_default();
+                    let name = string(blob, a[1], a[2]);
                     let node = self.node(a[0]);
-                    if let Some(addon) = &mut node.addon {
+                    if let Some(control) = Control::parse(name, &props) {
+                        node.control = Some(control);
+                    } else if let Some(addon) = &mut node.addon {
                         addon.props = props;
-                    } else if let Some(component) = host::create(string(blob, a[1], a[2])) {
+                    } else if let Some(component) = host::create(name) {
                         node.addon = Some(Addon { props, component: RefCell::new(component) });
                     }
                 }

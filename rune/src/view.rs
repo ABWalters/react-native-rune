@@ -361,6 +361,12 @@ fn node(
     if let (Some(picture), Some(shown)) = (&node.image, s.images.shown.get(&tag)) {
         element = draw_image(element, picture, shown.visible(), b);
     }
+    if let Some(control) = &node.control {
+        if control.spins() {
+            s.spun.set(true);
+        }
+        element = element.children(control.draw(b.w, b.h, s.step));
+    }
     if let Some(addon) = &node.addon {
         let context = Context {
             props: &addon.props,
@@ -393,6 +399,9 @@ fn node(
     };
     let box_only = b.flags & POINTER_BOX_ONLY != 0;
     for child in &node.children {
+        if scene.nodes.get(child).is_some_and(|node| node.kind == KIND_MODAL) {
+            continue; // see build()
+        }
         if let Some(mut child) = self::node(scene, s, *child, below, targets) {
             if box_only {
                 child = child.inert();
@@ -405,7 +414,22 @@ fn node(
 
 pub fn build(scene: &Scene, s: &State) -> El {
     let mut targets = a11y::Targets::new();
+    // Noted as the tree is built, so a spinner that is scrolled away costs nothing.
+    let spun = s.spun.replace(false);
     let root = node(scene, s, scene.root, Parent::default(), &mut targets);
+    // Over everything else, in the order they are met, as the host's hit test expects.
+    let modals: Vec<El> = scene
+        .modals()
+        .into_iter()
+        .filter_map(|tag| node(scene, s, tag, Parent::default(), &mut targets))
+        .collect();
+    // The first spinner to be drawn needs a poll, which asks for the wakes that turn it.
+    if s.spun.get() && !spun {
+        crate::wake();
+    }
+    // Rune keeps the keyboard and the screen reader inside the last modal.
+    let over =
+        modals.into_iter().map(|modal| a11y::activation(modal.modal_trap(), targets.clone()));
     let window = el()
         .w_full()
         .h_full()
@@ -422,6 +446,7 @@ pub fn build(scene: &Scene, s: &State) -> El {
             settle(s, tx);
             true
         })
-        .children(root);
+        .children(root)
+        .children(over);
     a11y::activation(window, targets)
 }

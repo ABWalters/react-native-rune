@@ -2,6 +2,7 @@
 
 #include "frames.h"
 #include "host.h"
+#include "linking.h"
 
 #include <ReactCommon/CallInvoker.h>
 #include <folly/dynamic.h>
@@ -98,8 +99,21 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
         .method("setColorScheme", nothing)
         .method("addListener", nothing)
         .method("removeListeners", nothing);
-  } else if (name == "KeyboardObserver" || name == "LinkingManager") {
+  } else if (name == "KeyboardObserver") {
     module->method("addListener", nothing).method("removeListeners", nothing);
+  } else if (name == "LinkingManager") {
+    module->method("addListener", nothing)
+        .method("removeListeners", nothing)
+        .method("getInitialURL", linking::initialUrl)
+        .method("canOpenURL",
+                [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
+                  return linking::canOpen(rt, args, count, invoker);
+                })
+        .method("openURL",
+                [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
+                  return linking::open(rt, args, count, invoker);
+                })
+        .method("openSettings", linking::openSettings);
   } else if (name == "RnFrames") {  // js/frames.js
     module->method("next", [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t) {
       frames::next({rt, args[0].asObject(rt).asFunction(rt), invoker});

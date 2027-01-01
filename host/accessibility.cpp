@@ -30,6 +30,10 @@ void Mounting::encodeAccessibility(Batch &batch, Node &node) {
     if (state->checked == AccessibilityState::Unchecked) flags |= RN_A11Y_UNCHECKED;
     if (state->checked == AccessibilityState::Mixed) flags |= RN_A11Y_MIXED;
   }
+  if (isSwitch(node.view)) {
+    if (role.empty()) role = "switch";
+    flags |= RN_A11Y_ACCESSIBLE | (switchIsOn(node.view) ? RN_A11Y_CHECKED : RN_A11Y_UNCHECKED);
+  }
   if (props.accessibilityLiveRegion == AccessibilityLiveRegion::Polite) flags |= RN_A11Y_POLITE;
   if (props.accessibilityLiveRegion == AccessibilityLiveRegion::Assertive) {
     flags |= RN_A11Y_ASSERTIVE;

@@ -12,6 +12,10 @@ namespace rnhost {
 // Set once, before JavaScript starts.
 inline std::set<std::string> addonNames;
 
+// React Native's own components that the library draws the same way.
+inline constexpr char kSwitchName[] = "Switch";
+inline constexpr char kSpinnerName[] = "ActivityIndicatorView";
+
 facebook::react::ComponentDescriptorProvider addonProvider(const std::string &name);
 // Every prop React has set on a view of an add-on, as JSON.
 std::string addonProps(const facebook::react::Props &props);

@@ -55,6 +55,7 @@ std::pair<float, float> Mounting::origin(Tag tag) {
     auto [dx, dy] = translation(node->view);
     x += node->view.layoutMetrics.frame.origin.x + dx;
     y += node->view.layoutMetrics.frame.origin.y + dy;
+    if (node->kind == RN_KIND_MODAL) break;  // it is placed in the window
     node = find(node->parent);
     if (node) x -= node->scrollX, y -= node->scrollY;
   }
@@ -83,6 +84,8 @@ Tag Mounting::hit(Tag tag, float x, float y) {
                 localY < frame.size.height;
   if (!inside && node->kind == RN_KIND_SCROLL) return 0;
   for (auto child = node->children.rbegin(); child != node->children.rend(); ++child) {
+    auto *below = find(*child);
+    if (below && below->kind == RN_KIND_MODAL) continue;  // see topmost()
     if (auto found = hit(*child, localX + node->scrollX, localY + node->scrollY)) return found;
   }
   return inside ? tag : 0;
@@ -117,7 +120,9 @@ void Mounting::scrollTo(Batch &batch, Node &node, float x, float y, bool force) 
 }
 
 void Mounting::wheel(float x, float y, float dx, float dy) {
-  for (auto *node = find(hit(root_, x, y)); node; node = find(node->parent)) {
+  for (auto *node = find(topmost(x, y)); node; node = find(node->parent)) {
+    // Nothing under a modal scrolls.
+    if (node->kind == RN_KIND_MODAL) return;
     if (node->kind != RN_KIND_SCROLL) continue;
     float beforeX = node->scrollX, beforeY = node->scrollY;
     Batch batch;
@@ -159,6 +164,12 @@ void Mounting::pointer(int phase, Tag tag, float x, float y) {
     return;
   }
   if (phase == 1) {
+    // A tap on a switch, which a finger that slid off it is not.
+    const auto &size = node->view.layoutMetrics.frame.size;
+    float dx = x - touchX_, dy = y - touchY_;
+    if (isSwitch(node->view) && dx >= 0 && dy >= 0 && dx < size.width && dy < size.height) {
+      toggle(*node);
+    }
     emitter->onTouchEnd(std::move(event));
   } else {
     emitter->onTouchCancel(std::move(event));

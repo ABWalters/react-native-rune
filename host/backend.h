@@ -43,7 +43,8 @@ enum {
                       * RN_NODE, which forgets it. */
 };
 
-enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3, RN_KIND_ADDON = 4, RN_KIND_IMAGE = 5 };
+enum { RN_KIND_VIEW = 0, RN_KIND_TEXT = 1, RN_KIND_SCROLL = 2, RN_KIND_INPUT = 3, RN_KIND_ADDON = 4, RN_KIND_IMAGE = 5,
+       RN_KIND_MODAL = 6 }; /* drawn over the window, after everything that is not a modal */
 /* React Native's ImageResizeMode. */
 enum { RN_RESIZE_COVER, RN_RESIZE_CONTAIN, RN_RESIZE_STRETCH, RN_RESIZE_CENTER, RN_RESIZE_REPEAT };
 

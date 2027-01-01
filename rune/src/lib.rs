@@ -2,6 +2,7 @@
 //! an absolutely placed Rune element, built again after each change, as a Rune app's view is.
 
 mod a11y;
+mod controls;
 mod ffi;
 mod images;
 mod scene;
@@ -68,6 +69,10 @@ pub struct State {
     window: [f32; 3],
     /// When the host is next told of a frame, on Rune's clock.
     frame_due: f64,
+    /// How far the spinners have turned.
+    pub step: u32,
+    /// Whether the last view built has a turning spinner in it.
+    pub spun: Cell<bool>,
 }
 
 fn callbacks() -> Callbacks {
@@ -81,6 +86,11 @@ pub fn watch_selection(tag: i32, field: &Field) {
         return;
     }
     MOVED.with_borrow_mut(|moved| moved.push((tag, now.0.min(now.1), now.0.max(now.1))));
+    wake();
+}
+
+/// Asks Rune to poll.
+pub fn wake() {
     if let Some(wake) = WAKER.lock().unwrap().as_ref() {
         wake();
     }
@@ -170,6 +180,7 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
         }
         tx.wake_at(s.frame_due);
     }
+    let turned = turn(s, tx);
     for event in rn_rune_sdk::host::take_events() {
         let (name, json) = (event.name.as_bytes(), event.json.as_bytes());
         // SAFETY: as above, with buffers that outlive the call.
@@ -189,7 +200,7 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
         SCENE.with_borrow_mut(|scene| s.images.sync(scene, &waker));
     }
     let loaded = s.images.finished();
-    let redraw = !loaded.is_empty();
+    let redraw = turned || !loaded.is_empty();
     for (tag, name, json) in loaded {
         // SAFETY: as above.
         unsafe {
@@ -208,6 +219,17 @@ fn poll(s: &mut State, _now: f64, tx: &mut Tx) -> bool {
         unsafe { (cb.selection)(cb.ctx, tag, start as u32, end as u32) };
     }
     settle(s, tx) || redraw
+}
+
+/// Moves the spinners on, and asks to be woken for the next step. True if they moved.
+fn turn(s: &mut State, tx: &mut Tx) -> bool {
+    if !s.spun.get() {
+        return false;
+    }
+    let now = tx.clock() * controls::STEPS;
+    tx.wake_at((now.floor() + 1.0) / controls::STEPS);
+    let step = now as u64 as u32;
+    std::mem::replace(&mut s.step, step) != step
 }
 
 /// Tells the host the window's size and the screen's scale.

@@ -33,6 +33,13 @@ class AddonDescriptor : public ConcreteComponentDescriptor<AddonShadowNode> {
   ComponentHandle getComponentHandle() const override {
     return reinterpret_cast<ComponentHandle>(getComponentName());
   }
+  // A switch has one size, as the platforms' own have.
+  void adopt(ShadowNode &node) const override {
+    if (std::string_view(getComponentName()) == rnhost::kSwitchName) {
+      static_cast<AddonShadowNode &>(node).setSize({51, 31});
+    }
+    ConcreteComponentDescriptor::adopt(node);
+  }
 };
 
 }  // namespace
