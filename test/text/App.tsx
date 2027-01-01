@@ -39,6 +39,15 @@ export default function App() {
           {long}
         </Text>
       </View>
+      {/* Two lines of a longer text, in a box with room for more. */}
+      <View style={{ position: 'absolute', left: 150, top: 290 }}>
+        <Text
+          style={[line, { height: 100, color: '#ff8000' }]}
+          numberOfLines={2}
+          ellipsizeMode="clip">
+          {'HHHH\nHHHH\nHHHH'}
+        </Text>
+      </View>
       <Pressable
         style={{ position: 'absolute', left: 20, top: 300, width: 100, height: 50, backgroundColor: '#ff0000' }}
         onPress={() => {

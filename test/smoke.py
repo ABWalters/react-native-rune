@@ -460,6 +460,10 @@ def text_styles(env, run, start):
     holds("the colour behind a span", (0, 255, 0), 20, 70, 60, 30)
     holds("the shadow", (255, 0, 255), 20, 160, 150, 32)
 
+    holds("the second line", (255, 128, 0), 150, 320, 200, 28)
+    if bytes((255, 128, 0)) in b"".join(region(env, 150, 350, 200, 45)):
+        sys.exit("clipped text draws past its line limit")
+
     def long_line():
         time.sleep(0.5)
         return region(env, 20, 220, 220, 32)

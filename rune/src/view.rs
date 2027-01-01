@@ -141,12 +141,19 @@ fn label(text: &Text, w: f32, h: f32) -> Option<El> {
     let struck = |run: &Run| {
         (run.style & 4 != 0).then(|| (run.start, run.end, Some(colour(run.line_colour))))
     };
+    let width = (w - left - right).max(0.0);
+    let mut height = (h - top - bottom).max(0.0);
+    // `ellipsizeMode="clip"` cuts below the last line the limit allows, however tall the box.
+    let cut = text.max_lines > 0 && text.ellipsis == 0;
+    if cut {
+        height = height.min(measure(text, Some(width + 0.5)).1);
+    }
     let mut label = rich(text.content.as_str(), spans(text))
         .font(style(first))
         .color(colour(first.colour))
         .absolute(left, top)
         // A measured width rounded to the pixel grid must not wrap the last word.
-        .size((w - left - right).max(0.0) + 0.5, (h - top - bottom).max(0.0));
+        .size(width + 0.5, height);
     label = label.strikes(text.runs.iter().filter_map(struck));
     if text.runs.iter().any(|run| visible(run.background)) {
         let behind: Vec<_> = text
@@ -168,16 +175,15 @@ fn label(text: &Text, w: f32, h: f32) -> Option<El> {
     if text.max_lines != 1 {
         label = label.wrap();
     }
-    // Clipped text is cut off by its box instead.
-    if text.max_lines > 0 && text.ellipsis != 0 {
+    if cut {
+        label = label.clip_corners([0.0; 4]);
+    } else if text.max_lines > 0 {
         label = label.max_lines(text.max_lines as usize);
         label = match text.ellipsis {
             2 => label.elide_head(),
             3 => label.elide_middle(),
             _ => label,
         };
-    } else if text.max_lines > 0 {
-        label = label.clip_corners([0.0; 4]);
     }
     match text.align {
         1 => label = label.align(Align::Center),
