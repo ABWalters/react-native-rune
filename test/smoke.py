@@ -166,6 +166,9 @@ def expect(env, log):
         while pixel(env, x, y) != bytes(colour) and time.monotonic() < end:
             time.sleep(0.1)
         saw = list(pixel(env, x, y))
+        if saw != list(colour):
+            # The whole screen, which CI keeps: one pixel seldom says what went wrong.
+            subprocess.run(["grim", ROOT / "build/failure.png"], env=env, check=True, timeout=10)
         wait_for(f"{what} (saw {saw})", lambda: pixel(env, x, y) == bytes(colour), log, seconds=5)
 
     def said(line, times=1):
