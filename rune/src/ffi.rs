@@ -24,6 +24,7 @@ pub struct Callbacks {
     pub selection: unsafe extern "C" fn(*mut c_void, i32, u32, u32),
     pub event: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32, *const u8, u32),
     pub frame: unsafe extern "C" fn(*mut c_void),
+    pub scheme: unsafe extern "C" fn(*mut c_void, i32),
 }
 
 /// # Safety

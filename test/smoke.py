@@ -392,7 +392,7 @@ def addon(env, run, start):
     print("ok add-on")
 
 
-def controls(env, run, start):
+def controls(env, run, start, portal):
     """A switch toggles through React, a spinner turns and stops, and a modal covers the window."""
     log = run / "controls.log"
     # Stand-ins for the desktop's programs: one handler, for https, and an opener that takes notes.
@@ -451,6 +451,13 @@ def controls(env, run, start):
     subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
     said("controls: close requested")
     shows("the window after Escape", 70, 225, (0, 0, 255))
+    said("controls: scheme=light")
+    portal.stdin.write("1\n")  # the desktop turns dark
+    portal.stdin.flush()
+    said("controls: scheme=dark")
+    subprocess.run(["grim", "/tmp/opencode/anim/dark.png"], env=env, check=True)
+    portal.stdin.write("2\n")
+    portal.stdin.flush()
     print("ok controls")
 
 
@@ -519,6 +526,14 @@ def window(app, idle, run):
     try:
         start(["dbus-daemon", "--session", "--nofork", f"--address=unix:path={run}/bus"], env,
               run / "dbus.log")
+        # The desktop's settings, owned first so that nothing starts the real portal.
+        wait_for("the bus", (run / "bus").exists, run / "dbus.log")
+        portal_log = run / "portal.log"
+        with portal_log.open("wb") as out:
+            portal = subprocess.Popen(["/usr/bin/python3", ROOT / "test/portal.py", "2"], env=env,
+                                      stdin=subprocess.PIPE, stdout=out, stderr=out, text=True)
+        processes.append(portal)
+        wait_for("the portal", lambda: "ready" in portal_log.read_text(), portal_log)
         start(["sway", "-c", config], headless, sway_log)
         wayland = wait_for("sway", lambda: list(run.glob("wayland-*[0-9]")), sway_log)
         env["WAYLAND_DISPLAY"] = wayland[0].name
@@ -547,7 +562,7 @@ def window(app, idle, run):
         animation(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
-        controls(env, run, start)
+        controls(env, run, start, portal)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         text_styles(env, run, start)

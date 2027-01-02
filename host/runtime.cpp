@@ -1,6 +1,7 @@
 // Runs the app on ReactCxxPlatform's ReactHost. This is the platform's side of it: the components,
 // the modules and where mounting goes.
 #include "runtime.h"
+#include "appearance.h"
 #include "frames.h"
 
 #include "addon.h"
@@ -266,6 +267,12 @@ void Runtime::resize(Screen screen) {
     host->setSurfaceConstraints(kSurface, want, context);
   });
   host_->emitDeviceEvent(folly::dynamic::array("didUpdateDimensions", dimensions(screen)));
+}
+
+void Runtime::schemeChanged() {
+  if (!host_) return;
+  host_->emitDeviceEvent(folly::dynamic::array(
+      "appearanceChanged", folly::dynamic::object("colorScheme", appearance::scheme())));
 }
 
 void Runtime::reload() {

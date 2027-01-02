@@ -128,6 +128,8 @@ typedef struct rn_callbacks {
                 const uint8_t *json, uint32_t json_len);
   /* A new frame of the screen, after rn_backend_frames(1). */
   void (*frame)(void *ctx);
+  /* The desktop's colour scheme. Sent at the start and when it changes. */
+  void (*scheme)(void *ctx, int32_t dark);
 } rn_callbacks;
 
 /* Opens a window of width x height points and runs until quit. Returns 0 on success. */

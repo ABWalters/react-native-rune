@@ -1,4 +1,5 @@
 #include "modules.h"
+#include "appearance.h"
 
 #include "frames.h"
 #include "host.h"
@@ -94,9 +95,13 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
     module
         ->method("getColorScheme",
                  [](jsi::Runtime &rt, const jsi::Value *, size_t) {
-                   return jsi::Value(rt, jsi::String::createFromAscii(rt, "light"));
+                   return jsi::Value(rt, jsi::String::createFromUtf8(rt, appearance::scheme()));
                  })
-        .method("setColorScheme", nothing)
+        .method("setColorScheme",
+                [](jsi::Runtime &rt, const jsi::Value *args, size_t) {
+                  appearance::choose(args[0].asString(rt).utf8(rt));
+                  return jsi::Value::undefined();
+                })
         .method("addListener", nothing)
         .method("removeListeners", nothing);
   } else if (name == "KeyboardObserver") {

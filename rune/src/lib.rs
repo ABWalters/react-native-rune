@@ -69,6 +69,8 @@ pub struct State {
     window: [f32; 3],
     /// When the host is next told of a frame, on Rune's clock.
     frame_due: f64,
+    /// The desktop's colour scheme the host was last told, true for dark.
+    dark: Cell<Option<bool>>,
     /// How far the spinners have turned.
     pub step: u32,
     /// Whether the last view built has a turning spinner in it.
@@ -240,7 +242,14 @@ pub fn resize(s: &mut State, w: f32, h: f32, scale: f32) {
     unsafe { (cb.resize)(cb.ctx, (w * UNIT) as i32, (h * UNIT) as i32, scale) };
 }
 
-fn render(s: &State, _: &mut Cx<State>) -> El {
+fn render(s: &State, cx: &mut Cx<State>) -> El {
+    // Rune renders again when the desktop turns light or dark.
+    let dark = cx.system_dark();
+    if s.dark.replace(Some(dark)) != Some(dark) {
+        let cb = callbacks();
+        // SAFETY: the host's callback, on the drawing thread.
+        unsafe { (cb.scheme)(cb.ctx, i32::from(dark)) };
+    }
     SCENE.with_borrow(|scene| view::build(scene, s))
 }
 

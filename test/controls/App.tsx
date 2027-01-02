@@ -7,6 +7,7 @@ import {
   ScrollView,
   Switch,
   Text,
+  useColorScheme,
   View,
 } from 'react-native';
 
@@ -15,6 +16,8 @@ const say = (line: string) => console.warn(`controls: ${line}`);
 export default function App() {
   const [on, setOn] = useState(false);
   const [open, setOpen] = useState(false);
+  const scheme = useColorScheme();
+  React.useEffect(() => say(`scheme=${scheme}`), [scheme]);
   React.useEffect(() => {
     Linking.canOpenURL('https://example.com').then(ok => say(`https=${ok}`));
     Linking.canOpenURL('unheard-of:thing').then(ok => say(`unheard=${ok}`));
