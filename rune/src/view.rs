@@ -453,6 +453,16 @@ fn node(
     Some(element)
 }
 
+/// Tells the host that the user asked to close a modal.
+fn close_requested(tag: i32) {
+    let cb = callbacks();
+    let (name, json) = (b"requestClose", b"{}");
+    // SAFETY: the host's callback, on the drawing thread, with buffers that outlive the call.
+    unsafe {
+        (cb.event)(cb.ctx, tag, name.as_ptr(), name.len() as u32, json.as_ptr(), json.len() as u32)
+    };
+}
+
 pub fn build(scene: &Scene, s: &State) -> El {
     let mut targets = a11y::Targets::new();
     // Noted as the tree is built, so a spinner that is scrolled away costs nothing.
@@ -462,7 +472,13 @@ pub fn build(scene: &Scene, s: &State) -> El {
     let modals: Vec<El> = scene
         .modals()
         .into_iter()
-        .filter_map(|tag| node(scene, s, tag, Parent::default(), &mut targets))
+        .filter_map(|tag| {
+            let modal = node(scene, s, tag, Parent::default(), &mut targets)?;
+            Some(modal.on_escape(move |s: &mut State, tx: &mut Tx| {
+                close_requested(tag);
+                settle(s, tx);
+            }))
+        })
         .collect();
     // The first spinner to be drawn needs a poll, which asks for the wakes that turn it.
     if s.spun.get() && !spun {

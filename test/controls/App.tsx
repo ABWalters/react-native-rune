@@ -53,6 +53,10 @@ export default function App() {
             visible={open}
             transparent
             onShow={() => say('shown')}
+            onRequestClose={() => {
+              say('close requested');
+              setOpen(false);
+            }}
             onDismiss={() => say('dismissed')}>
             <View style={{ flex: 1, backgroundColor: '#00ff00' }}>
               <Pressable

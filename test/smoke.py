@@ -438,6 +438,11 @@ def controls(env, run, start):
         sys.exit("a disabled switch changed")
     if log.read_text().count("controls: opening") != 1:
         sys.exit("the keyboard reached a button under the modal")
+    pointer.click(60, 220)
+    shows("the modal again", 70, 225, (0, 255, 0))
+    subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
+    said("controls: close requested")
+    shows("the window after Escape", 70, 225, (0, 0, 255))
     print("ok controls")
 
 
@@ -640,7 +645,8 @@ def main():
     print("ok reloads")
     late_scale(bundle("test/images/App.tsx"))
     app = bundle("test/app/App.tsx")
-    with tempfile.TemporaryDirectory(prefix="rnrune-") as run:
+    # The desktop portal a test can wake leaves a mount behind for a moment.
+    with tempfile.TemporaryDirectory(prefix="rnrune-", ignore_cleanup_errors=True) as run:
         window(app, bundle("test/idle/App.tsx"), Path(run))
 
 

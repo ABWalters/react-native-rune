@@ -355,6 +355,10 @@ void Mounting::event(Tag tag, const std::string &name, const std::string &json) 
     imageEvent(*node, name, folly::parseJson(json));
     return;
   }
+  if (node->kind == RN_KIND_MODAL) {
+    requestClose(*node);
+    return;
+  }
   if (node->kind != RN_KIND_ADDON) return;
   auto emitter = std::static_pointer_cast<const ViewEventEmitter>(node->view.eventEmitter);
   emitter->dispatchEvent(name, folly::parseJson(json));

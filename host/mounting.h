@@ -73,6 +73,7 @@ class Mounting {
   void syncModals();
   facebook::react::Tag topmost(float x, float y);
   void imageEvent(const Node &node, const std::string &name, const folly::dynamic &data);
+  void requestClose(const Node &node);
   void encodeAccessibility(Batch &batch, Node &node);
   static void select(Node &node, int start, int end) {
     node.selectStart = start, node.selectEnd = end, node.selectSerial++;

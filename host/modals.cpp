@@ -66,6 +66,12 @@ void Mounting::syncModals() {
   }
 }
 
+// Escape, which is the only thing the library asks of a modal.
+void Mounting::requestClose(const Node &node) {
+  std::static_pointer_cast<const ModalHostViewEventEmitter>(node.view.eventEmitter)
+      ->onRequestClose({});
+}
+
 Tag Mounting::topmost(float x, float y) {
   auto over = modals();
   for (auto tag = over.rbegin(); tag != over.rend(); ++tag) {

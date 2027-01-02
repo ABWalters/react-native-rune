@@ -71,7 +71,7 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened, and `backfaceVisibility` is
   ignored. A scaled or rotated view's touch coordinates and measurements ignore the scale and
   rotation.
-- No multiple windows. A `Modal` covers the app's window: it appears without animation, and no key
+- No multiple windows. A `Modal` covers the app's window and appears without animation. Escape
   calls its `onRequestClose`.
 - `Linking` opens URLs with the desktop's program for them. An app is not told of links opened
   from outside, and on macOS and Windows `canOpenURL` only knows of `http`, `https` and `mailto`.
