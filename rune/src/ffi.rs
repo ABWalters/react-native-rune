@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 use crate::scene::{UNIT, text_block};
-use crate::{CALLBACKS, CLIPBOARD, DIRTY, FRAMES, QUIT, SCENE, WAKER, WOKEN, view};
+use crate::{CALLBACKS, CLIPBOARD, DIRTY, FRAMES, QUIT, SCENE, WAKER, WOKEN, alert, view};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -24,6 +24,8 @@ pub struct Callbacks {
     pub selection: unsafe extern "C" fn(*mut c_void, i32, u32, u32),
     pub event: unsafe extern "C" fn(*mut c_void, i32, *const u8, u32, *const u8, u32),
     pub frame: unsafe extern "C" fn(*mut c_void),
+    pub scheme: unsafe extern "C" fn(*mut c_void, i32),
+    pub alert: unsafe extern "C" fn(*mut c_void, i32, i32),
 }
 
 /// # Safety
@@ -113,6 +115,16 @@ pub extern "C" fn rn_backend_frames(on: i32) {
     if !FRAMES.swap(on != 0, Ordering::AcqRel) && on != 0 {
         rn_backend_wake();
     }
+}
+
+/// # Safety
+/// `block` and `len` describe the host's buffer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rn_backend_alert(id: i32, block: *const u8, len: u32) {
+    // SAFETY: the caller's contract.
+    alert::show(id, unsafe { slice(block, len) });
+    DIRTY.store(true, Ordering::Relaxed);
+    rn_backend_wake();
 }
 
 #[unsafe(no_mangle)]

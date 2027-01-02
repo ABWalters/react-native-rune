@@ -34,6 +34,7 @@ pub const POINTER_NONE: u32 = 2;
 pub const POINTER_BOX_NONE: u32 = 4;
 pub const POINTER_BOX_ONLY: u32 = 8;
 pub const HIDDEN: u32 = 16;
+pub const HOVER: u32 = 32;
 
 const MULTILINE: u32 = 1;
 const EDITABLE: u32 = 2;

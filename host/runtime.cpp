@@ -1,6 +1,8 @@
 // Runs the app on ReactCxxPlatform's ReactHost. This is the platform's side of it: the components,
 // the modules and where mounting goes.
 #include "runtime.h"
+#include "alert.h"
+#include "appearance.h"
 #include "frames.h"
 
 #include "addon.h"
@@ -44,6 +46,8 @@ constexpr SurfaceId kSurface = 1;
 class Flags : public ReactNativeFeatureFlagsOverridesOSSStable {
  public:
   bool useNativeViewConfigsInBridgelessMode() override { return false; }
+  // `Pressable` then hears hovering through pointer events, which the host sends.
+  bool shouldPressibilityUseW3CPointerEventsForHover() override { return true; }
 };
 
 void logJavaScript(const std::string &message, unsigned int level) {
@@ -224,6 +228,8 @@ void Runtime::stop() {
   // After unmounting, which can still ask for frames.
   frames::stop();
   host_.reset();
+  // With JavaScript gone, nothing can ask for another.
+  alert::stop();
   // Drops what the old instance queued while it can still be named.
   mainQueue.drain();
   mounter_.reset();
@@ -264,6 +270,12 @@ void Runtime::resize(Screen screen) {
     host->setSurfaceConstraints(kSurface, want, context);
   });
   host_->emitDeviceEvent(folly::dynamic::array("didUpdateDimensions", dimensions(screen)));
+}
+
+void Runtime::schemeChanged() {
+  if (!host_) return;
+  host_->emitDeviceEvent(folly::dynamic::array(
+      "appearanceChanged", folly::dynamic::object("colorScheme", appearance::scheme())));
 }
 
 void Runtime::reload() {

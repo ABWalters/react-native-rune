@@ -58,6 +58,12 @@ jobs:
       - run: python3 test/smoke.py
         env:
           WLR_RENDERER: pixman
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: linux-screen-${{ github.run_attempt }}
+          path: build/failure.png
+          if-no-files-found: ignore
 
   macos:
     # Slow, so not on pull requests. `gh workflow run CI --ref <branch>` tries a branch.

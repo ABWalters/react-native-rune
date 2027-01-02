@@ -74,6 +74,7 @@ enum {
   RN_POINTER_BOX_NONE = 4, /* children do, the node itself does not */
   RN_POINTER_BOX_ONLY = 8, /* the node does, its children do not */
   RN_HIDDEN = 16,
+  RN_HOVER = 32, /* React listens for the pointer entering or leaving */
 };
 
 /* A text block: align (0 left, 1 centre, 2 right), line limit (0 none), ellipsize (0 clip,
@@ -127,6 +128,10 @@ typedef struct rn_callbacks {
                 const uint8_t *json, uint32_t json_len);
   /* A new frame of the screen, after rn_backend_frames(1). */
   void (*frame)(void *ctx);
+  /* The desktop's colour scheme. Sent at the start and when it changes. */
+  void (*scheme)(void *ctx, int32_t dark);
+  /* The user chose the button at `index` of an alert. */
+  void (*alert)(void *ctx, int32_t id, int32_t index);
 } rn_callbacks;
 
 /* Opens a window of width x height points and runs until quit. Returns 0 on success. */
@@ -141,6 +146,9 @@ void rn_backend_apply(const uint32_t *words, uint32_t nwords, const uint8_t *blo
 void rn_backend_measure(const uint32_t *block, uint32_t nwords, const uint8_t *blob,
                         uint32_t blob_len, int32_t max_width, int32_t *width, int32_t *height);
 void rn_backend_clipboard(const uint8_t *utf8, uint32_t len);
+/* Shows an alert: title, message, then per button its style ('n'ormal, 'c'ancel, 'd'estructive)
+ * and label, each ended by a zero byte. id 0 takes every alert down. */
+void rn_backend_alert(int32_t id, const uint8_t *block, uint32_t len);
 void rn_backend_quit(void);
 /* Optional, for a library with add-ons. register_addons is called first; components then gives
  * their names, one to a line, which stay valid. */

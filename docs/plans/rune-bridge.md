@@ -39,7 +39,7 @@ It is real React Native (Hermes, Fabric, Yoga) with a drawing library behind a s
   - [x] `Modal`, `Switch`, `ActivityIndicator`, and `Linking` for opening URLs.
   - [x] Text styles: decoration lines, span backgrounds, text shadow, `selectable` and
     `ellipsizeMode`.
-  - [ ] Hover and keyboard events (with Escape closing a `Modal`), dark mode and `Alert`.
+  - [x] Hover and keyboard events (with Escape closing a `Modal`), dark mode and `Alert`.
 - [ ] 4. **Libraries.** Reanimated, Gesture Handler, navigation, SVG and storage.
 - [ ] 5. **Desktop.** Several windows, menus, file dialogs, notifications, drag and drop.
 - [ ] 6. **Ship.** A setup command and Linux packages.

@@ -166,6 +166,9 @@ def expect(env, log):
         while pixel(env, x, y) != bytes(colour) and time.monotonic() < end:
             time.sleep(0.1)
         saw = list(pixel(env, x, y))
+        if saw != list(colour):
+            # The whole screen, which CI keeps: one pixel seldom says what went wrong.
+            subprocess.run(["grim", ROOT / "build/failure.png"], env=env, check=True, timeout=10)
         wait_for(f"{what} (saw {saw})", lambda: pixel(env, x, y) == bytes(colour), log, seconds=5)
 
     def said(line, times=1):
@@ -392,7 +395,7 @@ def addon(env, run, start):
     print("ok add-on")
 
 
-def controls(env, run, start):
+def controls(env, run, start, portal):
     """A switch toggles through React, a spinner turns and stops, and a modal covers the window."""
     log = run / "controls.log"
     # Stand-ins for the desktop's programs: one handler, for https, and an opener that takes notes.
@@ -422,6 +425,17 @@ def controls(env, run, start):
     off = region(env, 20, 20, 51, 31)
     pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
     time.sleep(0.5)
+    pointer.move(330, 225)
+    said("controls: hover in")
+    pointer.move(270, 225)
+    said("controls: child entered")
+    if "hover out" in log.read_text():
+        sys.exit("moving onto a child left the view")
+    pointer.move(270, 300)
+    said("controls: hover out")
+    pointer.move(275, 325)
+    said("controls: image entered")
+    pointer.move(275, 370)
     pointer.click(145, 35)  # the disabled switch
     pointer.click(45, 35)
     said("controls: on=true")
@@ -438,6 +452,37 @@ def controls(env, run, start):
         sys.exit("a disabled switch changed")
     if log.read_text().count("controls: opening") != 1:
         sys.exit("the keyboard reached a button under the modal")
+    pointer.click(60, 220)
+    shows("the modal again", 70, 225, (0, 255, 0))
+    subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
+    said("controls: close requested")
+    shows("the window after Escape", 70, 225, (0, 0, 255))
+    said("controls: scheme=light")
+    portal.stdin.write("1\n")  # the desktop turns dark
+    portal.stdin.flush()
+    said("controls: scheme=dark")
+    portal.stdin.write("2\n")
+    portal.stdin.flush()
+    yellow = (255, 255, 0)
+    shows("the button that asks", 175, 225, yellow)
+    pointer.click(175, 225)
+    wait_for("the alert's dimming", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
+    pointer.click(70, 225)  # a button under the alert
+    pointer.move(70, 300)  # out of the way: CI's screenshots show the pointer
+    subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
+    said("controls: kept")
+    wait_for("the app's own dark", lambda: log.read_text().count("controls: scheme=dark") == 2, log)
+    shows("the window after the alert", 70, 225, (0, 0, 255))
+    pointer.click(175, 225)
+    wait_for("the alert again", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
+    # Keep, the first button, has the keyboard as the alert opens, so Tab reaches Delete.
+    subprocess.run(["wtype", "-s", "500", "-k", "Tab", "-s", "200", "-k", "Return"], env=env,
+                   check=True, timeout=20)
+    said("controls: deleted")
+    if log.read_text().count("controls: opening") != 2:
+        sys.exit("something under the alert was pressed")
+    if "image error" in log.read_text():
+        sys.exit("hovering an image said that it failed to load")
     print("ok controls")
 
 
@@ -506,6 +551,14 @@ def window(app, idle, run):
     try:
         start(["dbus-daemon", "--session", "--nofork", f"--address=unix:path={run}/bus"], env,
               run / "dbus.log")
+        # The desktop's settings, owned first so that nothing starts the real portal.
+        wait_for("the bus", (run / "bus").exists, run / "dbus.log")
+        portal_log = run / "portal.log"
+        with portal_log.open("wb") as out:
+            portal = subprocess.Popen(["/usr/bin/python3", ROOT / "test/portal.py", "2"], env=env,
+                                      stdin=subprocess.PIPE, stdout=out, stderr=out, text=True)
+        processes.append(portal)
+        wait_for("the portal", lambda: "ready" in portal_log.read_text(), portal_log)
         start(["sway", "-c", config], headless, sway_log)
         wayland = wait_for("sway", lambda: list(run.glob("wayland-*[0-9]")), sway_log)
         env["WAYLAND_DISPLAY"] = wayland[0].name
@@ -534,7 +587,7 @@ def window(app, idle, run):
         animation(env, run, start)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
-        controls(env, run, start)
+        controls(env, run, start, portal)
         processes[-1].terminate()
         processes[-1].wait(timeout=15)
         text_styles(env, run, start)
@@ -640,7 +693,8 @@ def main():
     print("ok reloads")
     late_scale(bundle("test/images/App.tsx"))
     app = bundle("test/app/App.tsx")
-    with tempfile.TemporaryDirectory(prefix="rnrune-") as run:
+    # The desktop portal a test can wake leaves a mount behind for a moment.
+    with tempfile.TemporaryDirectory(prefix="rnrune-", ignore_cleanup_errors=True) as run:
         window(app, bundle("test/idle/App.tsx"), Path(run))
 
 

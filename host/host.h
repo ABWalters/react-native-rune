@@ -23,6 +23,7 @@ struct Backend {
   void (*measure)(const uint32_t *, uint32_t, const uint8_t *, uint32_t, int32_t, int32_t *,
                   int32_t *);
   void (*clipboard)(const uint8_t *, uint32_t);
+  void (*alert)(int32_t, const uint8_t *, uint32_t);
   void (*quit)();
 };
 

@@ -376,6 +376,12 @@ fn node(
             inset: false,
         });
     }
+    if b.flags & HOVER != 0 && b.flags & POINTER_NONE == 0 {
+        element = element.on_hover_change(move |s: &mut State, over: bool, tx: &mut Tx| {
+            tell(tag, if over { "pointerEnter" } else { "pointerLeave" });
+            settle(s, tx);
+        });
+    }
     if b.flags & POINTER_NONE != 0 {
         element = element.inert();
     } else if b.flags & POINTER_BOX_NONE == 0 && node.input.is_none() {
@@ -453,6 +459,16 @@ fn node(
     Some(element)
 }
 
+/// Tells the host of something the user did to a view: a modal to close, or the pointer.
+fn tell(tag: i32, name: &str) {
+    let cb = callbacks();
+    let json = b"{}";
+    // SAFETY: the host's callback, on the drawing thread, with buffers that outlive the call.
+    unsafe {
+        (cb.event)(cb.ctx, tag, name.as_ptr(), name.len() as u32, json.as_ptr(), json.len() as u32)
+    };
+}
+
 pub fn build(scene: &Scene, s: &State) -> El {
     let mut targets = a11y::Targets::new();
     // Noted as the tree is built, so a spinner that is scrolled away costs nothing.
@@ -462,7 +478,13 @@ pub fn build(scene: &Scene, s: &State) -> El {
     let modals: Vec<El> = scene
         .modals()
         .into_iter()
-        .filter_map(|tag| node(scene, s, tag, Parent::default(), &mut targets))
+        .filter_map(|tag| {
+            let modal = node(scene, s, tag, Parent::default(), &mut targets)?;
+            Some(modal.on_escape(move |s: &mut State, tx: &mut Tx| {
+                tell(tag, "requestClose");
+                settle(s, tx);
+            }))
+        })
         .collect();
     // The first spinner to be drawn needs a poll, which asks for the wakes that turn it.
     if s.spun.get() && !spun {
@@ -488,6 +510,7 @@ pub fn build(scene: &Scene, s: &State) -> El {
             true
         })
         .children(root)
-        .children(over);
+        .children(over)
+        .children(crate::alert::dialog(s.window[1]));
     a11y::activation(window, targets)
 }

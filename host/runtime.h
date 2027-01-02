@@ -27,6 +27,8 @@ class Runtime {
   void reload();
   // The window changed size: lays the app out again and tells React Native.
   void resize(Screen screen);
+  // The desktop turned light or dark.
+  void schemeChanged();
   // Runs the drawing thread's queue and sends events to JavaScript. Call after input and wakes.
   void flushEvents();
 

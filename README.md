@@ -62,6 +62,13 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
+- Of the pointer events, only `onPointerEnter` and `onPointerLeave` fire, and so `onHoverIn` and
+  `onHoverOut`. Their events carry no position.
+- `Appearance` and `useColorScheme` follow the desktop, but the window behind the app stays white,
+  and `Appearance.setColorScheme` does not change the window's decorations.
+- `Alert` is drawn inside the window, always in the light look. Buttons' `isPreferred`, and
+  `cancelable` and `onDismiss` in the options, are not used; Escape presses the cancel button if
+  there is one. `Alert.prompt` does not ask for text.
 - `LayoutAnimation` does nothing: changes happen at once.
 - Animations and `requestAnimationFrame` run at 60 Hz on every screen: Rune tells apps neither
   the screen's refresh rate nor when it refreshes.
@@ -71,7 +78,7 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
 - 3D transforms (`rotateX`, `rotateY`, `perspective`) are flattened, and `backfaceVisibility` is
   ignored. A scaled or rotated view's touch coordinates and measurements ignore the scale and
   rotation.
-- No multiple windows. A `Modal` covers the app's window: it appears without animation, and no key
+- No multiple windows. A `Modal` covers the app's window and appears without animation. Escape
   calls its `onRequestClose`.
 - `Linking` opens URLs with the desktop's program for them. An app is not told of links opened
   from outside, and on macOS and Windows `canOpenURL` only knows of `http`, `https` and `mailto`.
