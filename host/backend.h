@@ -74,6 +74,7 @@ enum {
   RN_POINTER_BOX_NONE = 4, /* children do, the node itself does not */
   RN_POINTER_BOX_ONLY = 8, /* the node does, its children do not */
   RN_HIDDEN = 16,
+  RN_HOVER = 32, /* React listens for the pointer entering or leaving */
 };
 
 /* A text block: align (0 left, 1 centre, 2 right), line limit (0 none), ellipsize (0 clip,

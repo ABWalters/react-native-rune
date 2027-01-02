@@ -44,6 +44,8 @@ constexpr SurfaceId kSurface = 1;
 class Flags : public ReactNativeFeatureFlagsOverridesOSSStable {
  public:
   bool useNativeViewConfigsInBridgelessMode() override { return false; }
+  // `Pressable` then hears hovering through pointer events, which the host sends.
+  bool shouldPressibilityUseW3CPointerEventsForHover() override { return true; }
 };
 
 void logJavaScript(const std::string &message, unsigned int level) {

@@ -24,8 +24,12 @@ class Pointer(Wayland):
         self.send(self.pointer, 4)
         time.sleep(0.1)
 
-    def click(self, x, y):
+    def move(self, x, y):
         now = int(time.monotonic() * 1000) & 0xFFFFFFFF
         self.frame(1, struct.pack("=IIIII", now, x, y, self.width, self.height))
+
+    def click(self, x, y):
+        now = int(time.monotonic() * 1000) & 0xFFFFFFFF
+        self.move(x, y)
         for down in (1, 0):
             self.frame(2, struct.pack("=III", now, BTN_LEFT, down))

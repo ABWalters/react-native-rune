@@ -376,6 +376,12 @@ fn node(
             inset: false,
         });
     }
+    if b.flags & HOVER != 0 && b.flags & POINTER_NONE == 0 {
+        element = element.on_hover_change(move |s: &mut State, over: bool, tx: &mut Tx| {
+            tell(tag, if over { "pointerEnter" } else { "pointerLeave" });
+            settle(s, tx);
+        });
+    }
     if b.flags & POINTER_NONE != 0 {
         element = element.inert();
     } else if b.flags & POINTER_BOX_NONE == 0 && node.input.is_none() {
@@ -453,10 +459,10 @@ fn node(
     Some(element)
 }
 
-/// Tells the host that the user asked to close a modal.
-fn close_requested(tag: i32) {
+/// Tells the host of something the user did to a view: a modal to close, or the pointer.
+fn tell(tag: i32, name: &str) {
     let cb = callbacks();
-    let (name, json) = (b"requestClose", b"{}");
+    let json = b"{}";
     // SAFETY: the host's callback, on the drawing thread, with buffers that outlive the call.
     unsafe {
         (cb.event)(cb.ctx, tag, name.as_ptr(), name.len() as u32, json.as_ptr(), json.len() as u32)
@@ -475,7 +481,7 @@ pub fn build(scene: &Scene, s: &State) -> El {
         .filter_map(|tag| {
             let modal = node(scene, s, tag, Parent::default(), &mut targets)?;
             Some(modal.on_escape(move |s: &mut State, tx: &mut Tx| {
-                close_requested(tag);
+                tell(tag, "requestClose");
                 settle(s, tx);
             }))
         })

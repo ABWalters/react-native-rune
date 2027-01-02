@@ -106,6 +106,10 @@ void Mounting::encode(Batch &batch, Node &node) {
   if (props.pointerEvents == PointerEventsMode::BoxNone) flags |= RN_POINTER_BOX_NONE;
   if (props.pointerEvents == PointerEventsMode::BoxOnly) flags |= RN_POINTER_BOX_ONLY;
   if (metrics.displayType == DisplayType::None) flags |= RN_HIDDEN;
+  if (props.events[ViewEvents::Offset::PointerEnter] ||
+      props.events[ViewEvents::Offset::PointerLeave]) {
+    flags |= RN_HOVER;
+  }
 
   uint32_t shadow = 0;
   float dx = 0, dy = 0, blur = 0;
@@ -355,6 +359,10 @@ void Mounting::event(Tag tag, const std::string &name, const std::string &json) 
     imageEvent(*node, name, folly::parseJson(json));
     return;
   }
+  if (node->kind != RN_KIND_ADDON && (name == "pointerEnter" || name == "pointerLeave")) {
+    hover(*node, name == "pointerEnter");
+    return;
+  }
   if (node->kind == RN_KIND_MODAL) {
     requestClose(*node);
     return;
@@ -362,6 +370,14 @@ void Mounting::event(Tag tag, const std::string &name, const std::string &json) 
   if (node->kind != RN_KIND_ADDON) return;
   auto emitter = std::static_pointer_cast<const ViewEventEmitter>(node->view.eventEmitter);
   emitter->dispatchEvent(name, folly::parseJson(json));
+}
+
+// The library tells no position, so the event has none.
+void Mounting::hover(const Node &node, bool over) {
+  auto emitter = std::static_pointer_cast<const ViewEventEmitter>(node.view.eventEmitter);
+  PointerEvent event{};
+  event.pointerType = "mouse";
+  over ? emitter->onPointerEnter(event) : emitter->onPointerLeave(event);
 }
 
 void Mounting::imageEvent(const Node &node, const std::string &name, const folly::dynamic &data) {

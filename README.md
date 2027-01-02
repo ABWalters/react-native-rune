@@ -62,6 +62,8 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `accessibilityActions`, `accessibilityLabelledBy`, `accessibilityValue` ranges and modal views
   are not passed on, and live regions are untested.
 - A `Pressable` reached with the keyboard gets no `onFocus` or `onBlur`.
+- Of the pointer events, only `onPointerEnter` and `onPointerLeave` fire, and so `onHoverIn` and
+  `onHoverOut`. Their events carry no position.
 - `LayoutAnimation` does nothing: changes happen at once.
 - Animations and `requestAnimationFrame` run at 60 Hz on every screen: Rune tells apps neither
   the screen's refresh rate nor when it refreshes.

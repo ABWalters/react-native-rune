@@ -46,6 +46,16 @@ export default function App() {
           setOpen(true);
         }}
       />
+      <Pressable
+        style={{ position: 'absolute', left: 250, top: 200, width: 100, height: 50, backgroundColor: '#888888' }}
+        onHoverIn={() => say('hover in')}
+        onHoverOut={() => say('hover out')}>
+        {/* Moving onto a child is not leaving. */}
+        <View
+          style={{ width: 50, height: 50, backgroundColor: '#444444' }}
+          onPointerEnter={() => say('child entered')}
+        />
+      </Pressable>
       {/* In a row that is scrolled out of sight, which must not take the modal with it. */}
       <ScrollView style={{ position: 'absolute', left: 0, top: 100, width: 10, height: 10 }}>
         <View style={{ marginTop: 200, height: 20 }}>

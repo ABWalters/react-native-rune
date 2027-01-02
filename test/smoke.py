@@ -422,6 +422,14 @@ def controls(env, run, start):
     off = region(env, 20, 20, 51, 31)
     pointer = Pointer(run, env["WAYLAND_DISPLAY"], 400, 400)
     time.sleep(0.5)
+    pointer.move(330, 225)
+    said("controls: hover in")
+    pointer.move(270, 225)
+    said("controls: child entered")
+    if "hover out" in log.read_text():
+        sys.exit("moving onto a child left the view")
+    pointer.move(270, 300)
+    said("controls: hover out")
     pointer.click(145, 35)  # the disabled switch
     pointer.click(45, 35)
     said("controls: on=true")
