@@ -468,6 +468,7 @@ def controls(env, run, start, portal):
     pointer.click(175, 225)
     wait_for("the alert's dimming", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
     pointer.click(70, 225)  # a button under the alert
+    pointer.move(70, 300)  # out of the way: CI's screenshots show the pointer
     subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
     said("controls: kept")
     wait_for("the app's own dark", lambda: log.read_text().count("controls: scheme=dark") == 2, log)
