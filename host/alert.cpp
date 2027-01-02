@@ -27,9 +27,15 @@ std::mutex mutex;  // JavaScript asks, the drawing thread answers
 std::map<int32_t, Waiting> waiting;
 int32_t last = 0;
 
+// A string as a field of the block, which a zero byte would end early.
+std::string field(const folly::dynamic *value) {
+  auto found = value && value->isString() ? value->getString() : "";
+  std::erase(found, '\0');
+  return found;
+}
+
 std::string text(const folly::dynamic &args, const char *name) {
-  auto *found = args.get_ptr(name);
-  return found && found->isString() ? found->getString() : "";
+  return field(args.get_ptr(name));
 }
 
 }  // namespace
@@ -46,7 +52,7 @@ jsi::Value show(jsi::Runtime &runtime, const jsi::Value *args, size_t,
       for (const auto &[key, label] : button.items()) {
         auto name = key.asString();
         blob += name == cancel ? 'c' : name == destructive ? 'd' : 'n';
-        blob += label.isString() ? label.getString() : "";
+        blob += field(&label);
         blob += '\0';
         alert.keys.push_back(std::stod(name));
       }
@@ -63,6 +69,10 @@ jsi::Value show(jsi::Runtime &runtime, const jsi::Value *args, size_t,
     waiting.emplace(id, std::move(alert));
   }
   mainQueue.post([id, blob] {
+    {
+      std::lock_guard lock(mutex);
+      if (!waiting.count(id)) return;  // stopped since
+    }
     backend.alert(id, reinterpret_cast<const uint8_t *>(blob.data()), blob.size());
   });
   return jsi::Value::undefined();

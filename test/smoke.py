@@ -430,6 +430,9 @@ def controls(env, run, start, portal):
         sys.exit("moving onto a child left the view")
     pointer.move(270, 300)
     said("controls: hover out")
+    pointer.move(275, 325)
+    said("controls: image entered")
+    pointer.move(275, 370)
     pointer.click(145, 35)  # the disabled switch
     pointer.click(45, 35)
     said("controls: on=true")
@@ -455,25 +458,27 @@ def controls(env, run, start, portal):
     portal.stdin.write("1\n")  # the desktop turns dark
     portal.stdin.flush()
     said("controls: scheme=dark")
-    subprocess.run(["grim", "/tmp/opencode/anim/dark.png"], env=env, check=True)
     portal.stdin.write("2\n")
     portal.stdin.flush()
     yellow = (255, 255, 0)
     shows("the button that asks", 175, 225, yellow)
     pointer.click(175, 225)
     wait_for("the alert's dimming", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
-    subprocess.run(["grim", "/tmp/opencode/anim/alert.png"], env=env, check=True)
     pointer.click(70, 225)  # a button under the alert
     subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
     said("controls: kept")
+    wait_for("the app's own dark", lambda: log.read_text().count("controls: scheme=dark") == 2, log)
     shows("the window after the alert", 70, 225, (0, 0, 255))
     pointer.click(175, 225)
     wait_for("the alert again", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
     # Keep, the first button, has the keyboard as the alert opens, so Tab reaches Delete.
-    subprocess.run(["wtype", "-s", "500", "-k", "Tab", "-s", "200", "-k", "Return"], env=env, check=True, timeout=20)
+    subprocess.run(["wtype", "-s", "500", "-k", "Tab", "-s", "200", "-k", "Return"], env=env,
+                   check=True, timeout=20)
     said("controls: deleted")
     if log.read_text().count("controls: opening") != 2:
         sys.exit("something under the alert was pressed")
+    if "image error" in log.read_text():
+        sys.exit("hovering an image said that it failed to load")
     print("ok controls")
 
 

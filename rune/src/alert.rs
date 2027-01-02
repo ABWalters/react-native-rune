@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use rune::{Color, El, Key, KeyEvent, TextStyle, Tx, col, el, row, text};
+use rune::{Color, El, Key, KeyEvent, ScrollSpec, TextStyle, Tx, col, el, row, text};
 
 use crate::{State, callbacks, settle};
 
@@ -44,7 +44,7 @@ fn answer(id: i32, index: usize, s: &mut State, tx: &mut Tx) {
 }
 
 /// The newest alert, if any. It is drawn in the light look the app's window has.
-pub fn dialog() -> Option<El> {
+pub fn dialog(window: f32) -> Option<El> {
     ALERTS.with_borrow(|alerts| {
         let alert = alerts.last()?;
         let id = alert.id;
@@ -66,24 +66,34 @@ pub fn dialog() -> Option<El> {
                 // The library presses on Space only; Return presses a button too.
                 .on_key(move |s: &mut State, ev: &KeyEvent, tx: &mut Tx| {
                     let presses = matches!(ev.key, Key::Enter);
-                    if presses {
+                    if presses && !tx.key_repeat() {
                         answer(id, index, s, tx);
                     }
                     presses
                 })
         });
+        // Long words scroll, so that the buttons stay in the window.
+        let words = col()
+            .key(format!("alert-{id}-words"))
+            .scroll(ScrollSpec::default())
+            // Room for the padding round them and a row of buttons.
+            .max_h((window - 150.0).max(40.0))
+            .gap(12.0)
+            .child(text(alert.title.clone()).wrap().color(black).font(TextStyle::new(17.0, 700.0)))
+            .child(
+                text(alert.message.clone()).wrap().color(black).font(TextStyle::new(14.0, 400.0)),
+            );
         let panel = col()
             .w(300.0)
             .padding(20.0)
             .gap(12.0)
             .radius(12.0)
             .fill(Color::srgba_u8(255, 255, 255, 255))
-            .child(text(alert.title.clone()).wrap().color(black).font(TextStyle::new(17.0, 700.0)))
-            .child(
-                text(alert.message.clone()).wrap().color(black).font(TextStyle::new(14.0, 400.0)),
-            )
+            .child(words)
             .child(row().wrap().gap(8.0).children(buttons));
+        // Each alert is its own dialog, so the next one takes the keyboard again.
         let scrim = col()
+            .key(format!("alert-{id}"))
             .absolute(0.0, 0.0)
             .w_full()
             .h_full()

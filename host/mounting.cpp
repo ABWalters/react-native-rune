@@ -355,12 +355,12 @@ void Mounting::command(Tag tag, const std::string &name, const folly::dynamic &a
 void Mounting::event(Tag tag, const std::string &name, const std::string &json) {
   auto *node = find(tag);
   if (!node || !node->view.eventEmitter) return;
-  if (node->kind == RN_KIND_IMAGE) {
-    imageEvent(*node, name, folly::parseJson(json));
-    return;
-  }
   if (node->kind != RN_KIND_ADDON && (name == "pointerEnter" || name == "pointerLeave")) {
     hover(*node, name == "pointerEnter");
+    return;
+  }
+  if (node->kind == RN_KIND_IMAGE) {
+    imageEvent(*node, name, folly::parseJson(json));
     return;
   }
   if (node->kind == RN_KIND_MODAL) {

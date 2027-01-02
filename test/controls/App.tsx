@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Appearance,
+  Image,
   Linking,
   Modal,
   Pressable,
@@ -64,10 +66,25 @@ export default function App() {
         style={{ position: 'absolute', left: 150, top: 200, width: 50, height: 50, backgroundColor: '#ffff00' }}
         onPress={() => {
           Alert.alert('Delete it?', 'This cannot be undone.', [
-            { text: 'Keep', style: 'cancel', onPress: () => say('kept') },
+            {
+              text: 'Keep',
+              style: 'cancel',
+              onPress: () => {
+                say('kept');
+                Appearance.setColorScheme('dark'); // the app's own choice, which listeners hear
+              },
+            },
             { text: 'Delete', style: 'destructive', onPress: () => say('deleted') },
           ]);
         }}
+      />
+      <Image
+        style={{ position: 'absolute', left: 250, top: 300, width: 50, height: 50 }}
+        source={{
+          uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+        }}
+        onPointerEnter={() => say('image entered')}
+        onError={() => say('image error')}
       />
       {/* In a row that is scrolled out of sight, which must not take the modal with it. */}
       <ScrollView style={{ position: 'absolute', left: 0, top: 100, width: 10, height: 10 }}>

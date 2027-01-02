@@ -227,8 +227,9 @@ void Runtime::stop() {
   unmounted->get_future().wait();
   // After unmounting, which can still ask for frames.
   frames::stop();
-  alert::stop();
   host_.reset();
+  // With JavaScript gone, nothing can ask for another.
+  alert::stop();
   // Drops what the old instance queued while it can still be named.
   mainQueue.drain();
   mounter_.reset();

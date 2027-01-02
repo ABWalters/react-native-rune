@@ -54,6 +54,18 @@ jsi::Value nothing(jsi::Runtime &, const jsi::Value *, size_t) {
   return jsi::Value::undefined();
 }
 
+// Tells `Appearance` of the app's own choice, after the caller has noted it.
+void emitScheme(const std::shared_ptr<CallInvoker> &invoker) {
+  invoker->invokeAsync([](jsi::Runtime &rt) {
+    auto emitter = rt.global().getPropertyAsObject(rt, "__rctDeviceEventEmitter");
+    auto event = jsi::Object(rt);
+    event.setProperty(rt, "colorScheme",
+                      jsi::String::createFromUtf8(rt, appearance::scheme()));
+    emitter.getPropertyAsFunction(rt, "emit")
+        .callWithThis(rt, emitter, "appearanceChanged", event);
+  });
+}
+
 }  // namespace
 
 folly::dynamic dimensions(const Screen &screen) {
@@ -104,8 +116,12 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
                    return jsi::Value(rt, jsi::String::createFromUtf8(rt, appearance::scheme()));
                  })
         .method("setColorScheme",
-                [](jsi::Runtime &rt, const jsi::Value *args, size_t) {
-                  appearance::choose(args[0].asString(rt).utf8(rt));
+                [invoker](jsi::Runtime &rt, const jsi::Value *args, size_t count) {
+                  auto before = appearance::scheme();
+                  appearance::choose(count > 0 && args[0].isString()
+                                         ? args[0].getString(rt).utf8(rt)
+                                         : "");
+                  if (appearance::scheme() != before) emitScheme(invoker);
                   return jsi::Value::undefined();
                 })
         .method("addListener", nothing)
