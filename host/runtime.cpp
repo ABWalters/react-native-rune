@@ -1,6 +1,7 @@
 // Runs the app on ReactCxxPlatform's ReactHost. This is the platform's side of it: the components,
 // the modules and where mounting goes.
 #include "runtime.h"
+#include "alert.h"
 #include "appearance.h"
 #include "frames.h"
 
@@ -226,6 +227,7 @@ void Runtime::stop() {
   unmounted->get_future().wait();
   // After unmounting, which can still ask for frames.
   frames::stop();
+  alert::stop();
   host_.reset();
   // Drops what the old instance queued while it can still be named.
   mainQueue.drain();

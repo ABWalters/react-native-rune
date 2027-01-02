@@ -35,7 +35,7 @@ add_executable(rnhost
   host/main.cpp host/runtime.cpp host/mounting.cpp host/input.cpp host/accessibility.cpp host/text.cpp
   host/modules.cpp host/events.cpp host/http.cpp host/addon.cpp host/frames.cpp
   host/controls.cpp host/linking.cpp
-  host/modals.cpp host/appearance.cpp)
+  host/modals.cpp host/appearance.cpp host/alert.cpp)
 target_link_libraries(rnhost PRIVATE ${RN_HOST_LIBRARIES} ${RN_LIBRARIES} Threads::Threads ${CMAKE_DL_LIBS}
   rn_net
   $<$<PLATFORM_ID:Linux>:atomic>)

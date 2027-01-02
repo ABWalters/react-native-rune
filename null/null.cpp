@@ -76,6 +76,7 @@ void rn_backend_measure(const uint32_t *block, uint32_t nwords, const uint8_t *,
 }
 
 void rn_backend_clipboard(const uint8_t *, uint32_t) {}
+void rn_backend_alert(int32_t, const uint8_t *, uint32_t) {}
 
 void rn_backend_quit(void) {
   std::lock_guard lock(mutex);

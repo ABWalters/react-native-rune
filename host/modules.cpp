@@ -1,4 +1,5 @@
 #include "modules.h"
+#include "alert.h"
 #include "appearance.h"
 
 #include "frames.h"
@@ -91,6 +92,11 @@ std::shared_ptr<TurboModule> getModule(const std::string &name,
                 })
         .method("addListener", nothing)
         .method("removeListeners", nothing);
+  } else if (name == "AlertManager") {
+    module->method("alertWithArgs", [invoker](jsi::Runtime &rt, const jsi::Value *args,
+                                              size_t count) {
+      return alert::show(rt, args, count, invoker);
+    });
   } else if (name == "Appearance") {
     module
         ->method("getColorScheme",

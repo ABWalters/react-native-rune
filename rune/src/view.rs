@@ -510,6 +510,7 @@ pub fn build(scene: &Scene, s: &State) -> El {
             true
         })
         .children(root)
-        .children(over);
+        .children(over)
+        .children(crate::alert::dialog());
     a11y::activation(window, targets)
 }

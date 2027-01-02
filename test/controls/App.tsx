@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Linking,
   Modal,
   Pressable,
@@ -59,6 +60,15 @@ export default function App() {
           onPointerEnter={() => say('child entered')}
         />
       </Pressable>
+      <Pressable
+        style={{ position: 'absolute', left: 150, top: 200, width: 50, height: 50, backgroundColor: '#ffff00' }}
+        onPress={() => {
+          Alert.alert('Delete it?', 'This cannot be undone.', [
+            { text: 'Keep', style: 'cancel', onPress: () => say('kept') },
+            { text: 'Delete', style: 'destructive', onPress: () => say('deleted') },
+          ]);
+        }}
+      />
       {/* In a row that is scrolled out of sight, which must not take the modal with it. */}
       <ScrollView style={{ position: 'absolute', left: 0, top: 100, width: 10, height: 10 }}>
         <View style={{ marginTop: 200, height: 20 }}>

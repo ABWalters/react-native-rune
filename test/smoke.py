@@ -458,6 +458,22 @@ def controls(env, run, start, portal):
     subprocess.run(["grim", "/tmp/opencode/anim/dark.png"], env=env, check=True)
     portal.stdin.write("2\n")
     portal.stdin.flush()
+    yellow = (255, 255, 0)
+    shows("the button that asks", 175, 225, yellow)
+    pointer.click(175, 225)
+    wait_for("the alert's dimming", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
+    subprocess.run(["grim", "/tmp/opencode/anim/alert.png"], env=env, check=True)
+    pointer.click(70, 225)  # a button under the alert
+    subprocess.run(["wtype", "-s", "500", "-k", "Escape"], env=env, check=True, timeout=20)
+    said("controls: kept")
+    shows("the window after the alert", 70, 225, (0, 0, 255))
+    pointer.click(175, 225)
+    wait_for("the alert again", lambda: pixel(env, 70, 225) != (0, 0, 255), log, seconds=5)
+    # Keep, the first button, has the keyboard as the alert opens, so Tab reaches Delete.
+    subprocess.run(["wtype", "-s", "500", "-k", "Tab", "-s", "200", "-k", "Return"], env=env, check=True, timeout=20)
+    said("controls: deleted")
+    if log.read_text().count("controls: opening") != 2:
+        sys.exit("something under the alert was pressed")
     print("ok controls")
 
 

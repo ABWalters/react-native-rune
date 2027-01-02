@@ -66,6 +66,9 @@ clipboard with React Native's `Clipboard.setString`. The JavaScript is React Nat
   `onHoverOut`. Their events carry no position.
 - `Appearance` and `useColorScheme` follow the desktop, but the window behind the app stays white,
   and `Appearance.setColorScheme` does not change the window's decorations.
+- `Alert` is drawn inside the window, always in the light look. Buttons' `isPreferred`, and
+  `cancelable` and `onDismiss` in the options, are not used; Escape presses the cancel button if
+  there is one. `Alert.prompt` does not ask for text.
 - `LayoutAnimation` does nothing: changes happen at once.
 - Animations and `requestAnimationFrame` run at 60 Hz on every screen: Rune tells apps neither
   the screen's refresh rate nor when it refreshes.

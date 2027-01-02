@@ -2,6 +2,7 @@
 //! an absolutely placed Rune element, built again after each change, as a Rune app's view is.
 
 mod a11y;
+mod alert;
 mod controls;
 mod ffi;
 mod images;

@@ -2,6 +2,7 @@
 // Environment: RNRUNE_RELOADS=n reloads the app n times once it shows the text in
 // RNRUNE_READY, then quits, with status 1 if it did not get that far.
 #include "frames.h"
+#include "alert.h"
 #include "appearance.h"
 #include "runtime.h"
 
@@ -56,6 +57,11 @@ void onResize(void *ctx, int32_t width, int32_t height, float scale) {
 void onScheme(void *ctx, int32_t dark) {
   auto &app = *static_cast<App *>(ctx);
   if (appearance::setSystem(dark != 0) && app.runtime) app.runtime->schemeChanged();
+}
+
+void onAlert(void *ctx, int32_t id, int32_t index) {
+  alert::answer(id, index);
+  settle(*static_cast<App *>(ctx));
 }
 
 void onWake(void *ctx) {
@@ -171,6 +177,7 @@ int main(int argc, char **argv) {
   load(library, backend.apply, "rn_backend_apply");
   load(library, backend.measure, "rn_backend_measure");
   load(library, backend.clipboard, "rn_backend_clipboard");
+  load(library, backend.alert, "rn_backend_alert");
   load(library, backend.quit, "rn_backend_quit");
   mainQueue.setWake(backend.wake);
   loadAddons(library);
@@ -184,7 +191,7 @@ int main(int argc, char **argv) {
   rn_callbacks callbacks{app,     onResize, onWake,  onPointer, onWheel,
                          onText,  onFocus,  onClosed, onSubmit, onActivate,
                          onKey,   onSelection, onEvent, onFrame,
-                         onScheme};
+                         onScheme, onAlert};
   // A toolkit may call exit() inside run(), as Rune does when its compositor goes away. Leave
   // before C++ globals are destroyed under the JavaScript thread. A failure status is lost here.
   std::atexit([] {
