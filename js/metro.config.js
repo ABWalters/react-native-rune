@@ -11,6 +11,9 @@ const { getDefaultConfig, mergeConfig } = require(
 
 // One copy of these, even when the app has its own node_modules.
 const ours = /^(react|react-native|@react-native)($|\/)/;
+// <Image> as js/image.js wraps it, for everything but the wrapper itself.
+const image = path.join(__dirname, 'image.js');
+const theirImage = path.join(modules, 'react-native', 'Libraries', 'Image', 'Image.ios.js');
 
 module.exports = mergeConfig(getDefaultConfig(__dirname), {
   watchFolders: [modules, app],
@@ -29,7 +32,10 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), {
         path.join(modules, 'react-native') + path.sep,
       );
       const wanted = theirs && /\/RCTNetworking$/.test(name) ? `${name}.android` : name;
-      return context.resolveRequest(from, wanted, platform);
+      const found = context.resolveRequest(from, wanted, platform);
+      return found.filePath === theirImage && context.originModulePath !== image
+        ? { type: 'sourceFile', filePath: image }
+        : found;
     },
   },
 });

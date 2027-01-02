@@ -223,16 +223,17 @@ def late_scale(app):
 
 
 def dense_screen(env, run, start):
-    """On a screen with two pixels a point, the app knows, and `@2x` files are picked."""
+    """A window that reaches a screen with two pixels a point picks the `@2x` files."""
     log = run / "dense.log"
-    output(run, "resolution", "800x800", "scale", "2")
+    output(run, "resolution", "400x400", "scale", "1")
     start([BUILD / "native/rnhost", BUILD / "rune/release/librn_rune.so",
            bundle("test/images/App.tsx"), "--size", "400x400"],
           {**env, "RNRUNE_FONTS": str(BUILD / "fonts")}, log)
-    shows, said = expect(env, log)
+    shows, _ = expect(env, log)
+    shows("the @1x file", 250, 250, (255, 255, 0))
+    output(run, "resolution", "800x800", "scale", "2")
     shows("the @2x file", 500, 500, (255, 0, 255))
     shows("points twice as large", 190, 100, (0, 0, 255))
-    said("images: ratio=2")
     output(run, "resolution", "400x400", "scale", "1")
     print("ok dense screen")
 
