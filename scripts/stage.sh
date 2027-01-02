@@ -11,7 +11,8 @@ stage_app() {
   mkdir -p "$stage" "$build/tmp"
   export TMPDIR=$build/tmp
 
-  cp "$root/js/metro.config.js" "$root/js/network.js" "$root/js/frames.js" "$stage/"
+  cp "$root/js/metro.config.js" "$root/js/network.js" "$root/js/frames.js" \
+    "$root/js/image.js" "$stage/"
   echo "module.exports = { presets: ['module:@react-native/babel-preset'] };" >"$stage/babel.config.js"
   # React Native's CLI looks for these two in the project's package.json.
   cp "$root/package.json" "$stage/package.json"
